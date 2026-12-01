@@ -1,21 +1,95 @@
-import {useEffect,useRef,useState} from "react";
-import {io,Socket} from "socket.io-client";
-type Player={id:string;name:string;score:number;connected:boolean;guessed:boolean; guesssUsed: number};
-type Room={code:string;hostId:string;phase:"lobby"|"between"|"playing"|"finished";mode:"first"|"everyone";totalRounds:number;duration:number;round:number;deadline?:number;players:Player[]; maxGuesses: number};
-export default function App(){
-    const socketRef=useRef<Socket|null>(null),audioRef=useRef<HTMLAudioElement>(null);
+import { useEffect, useRef, useState } from "react";
+import { io, Socket } from "socket.io-client";
+
+type Player = {
+    id: string;
+    name: string;
+    score: number;
+    connected: boolean;
+    guessed: boolean;
+    guessesUsed: number;
+};
+
+type Room = {
+    code: string;
+    hostId: string;
+    phase: "lobby" | "between" | "playing" | "finished";
+    mode: "first" | "everyone";
+    totalRounds: number;
+    duration: number;
+    round: number;
+    deadline?: number;
+    players: Player[];
+    maxGuesses: number;
+};
+
+type GameSettings = {
+    name: string;
+    mode: "first" | "everyone";
+    rounds: number;
+    duration: number;
+    reflectionTime: number;
+    maxGuesses: number;
+};
+
+const SETTINGS_KEY = "animeBlindTestSettings";
+
+export default function App() {
+    // --------------------------------------------------
+    // Refs
+    // --------------------------------------------------
+
+    const socketRef = useRef<Socket | null>(null);
+    const audioRef = useRef<HTMLAudioElement>(null);
     const soundContextRef = useRef<AudioContext | null>(null);
-    const [name,setName]=useState(""),[code,setCode]=useState(""),[room,setRoom]=useState<Room|null>(null),[isHost,setIsHost]=useState(false);
-    const [mode,setMode]=useState<"first"|"everyone">("first"),[rounds,setRounds]=useState(10),[duration,setDuration]=useState(10);
-    const [guess,setGuess]=useState(""),[notice,setNotice]=useState(""),[answer,setAnswer]=useState(""),[openingTitle,setOpeningTitle]=useState(""),[mediaUrl,setMediaUrl]=useState("");
+
+    // --------------------------------------------------
+    // State
+    // --------------------------------------------------
+
+    const [name, setName] = useState("");
+    const [code, setCode] = useState("");
+
+    const [room, setRoom] = useState<Room | null>(null);
+    const [isHost, setIsHost] = useState(false);
+
+    const [mode, setMode] = useState<"first" | "everyone">("first");
+    const [rounds, setRounds] = useState(10);
+    const [duration, setDuration] = useState(10);
     const [reflectionTime, setReflectionTime] = useState(30);
-    const [timeLeft,setTimeLeft]=useState(30),[clipDuration,setClipDuration]=useState(10);
+    const [maxGuesses, setMaxGuesses] = useState(0);
+
+    const [guess, setGuess] = useState("");
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [activeSuggestion, setActiveSuggestion] = useState(-1);
-    const [maxGuesses, setMaxGuesses] = useState(0);
+
+    const [notice, setNotice] = useState("");
+    const [answer, setAnswer] = useState("");
+    const [openingTitle, setOpeningTitle] = useState("");
+
+    const [mediaUrl, setMediaUrl] = useState("");
+    const [timeLeft, setTimeLeft] = useState(30);
+    const [clipDuration, setClipDuration] = useState(10);
+
+    // --------------------------------------------------
+    // Derived values
+    // --------------------------------------------------
+
+    const me = room?.players.find(
+        player => player.id === socketRef.current?.id
+    );
+
+    const sortedPlayers = [...(room?.players ?? [])].sort(
+        (a, b) => b.score - a.score
+    );
+
+    // --------------------------------------------------
+    // Audio notification sounds
+    // --------------------------------------------------
 
     const playGuessSound = (correct: boolean) => {
         const ctx = soundContextRef.current;
+
         if (!ctx || ctx.state !== "running") return;
 
         const oscillator = ctx.createOscillator();
@@ -45,6 +119,7 @@ export default function App(){
         oscillator.stop(now + 0.32);
     };
 
+    // Unlock browser audio after the first user interaction.
     useEffect(() => {
         const unlockAudio = () => {
             if (!soundContextRef.current) {
@@ -63,55 +138,65 @@ export default function App(){
         };
     }, []);
 
+    // --------------------------------------------------
+    // Load and save settings
+    // --------------------------------------------------
+
     useEffect(() => {
-        const saved = localStorage.getItem("animeBlindTestSettings");
+        const saved = localStorage.getItem(SETTINGS_KEY);
 
         if (!saved) return;
 
         try {
-            const settings = JSON.parse(saved);
+            const settings = JSON.parse(saved) as Partial<GameSettings>;
 
-            if (settings.name) setName(settings.name);
+            if (settings.name !== undefined) setName(settings.name);
             if (settings.mode) setMode(settings.mode);
-            if (settings.rounds) setRounds(settings.rounds);
-            if (settings.duration) setDuration(settings.duration);
-            if (settings.reflectionTime) setReflectionTime(settings.reflectionTime);
-            if (settings.maxGuesses) setMaxGuesses(settings.maxGuesses);
-
+            if (settings.rounds !== undefined) setRounds(settings.rounds);
+            if (settings.duration !== undefined) setDuration(settings.duration);
+            if (settings.reflectionTime !== undefined) {
+                setReflectionTime(settings.reflectionTime);
+            }
+            if (settings.maxGuesses !== undefined) {
+                setMaxGuesses(settings.maxGuesses);
+            }
         } catch {
-            localStorage.removeItem("animeBlindTestSettings");
+            localStorage.removeItem(SETTINGS_KEY);
         }
     }, []);
 
     useEffect(() => {
-        localStorage.setItem(
-            "animeBlindTestSettings",
-            JSON.stringify({
-                name,
-                mode,
-                rounds,
-                duration,
-                reflectionTime,
-                maxGuesses
-            })
-        );
+        const settings: GameSettings = {
+            name,
+            mode,
+            rounds,
+            duration,
+            reflectionTime,
+            maxGuesses
+        };
+
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     }, [name, mode, rounds, duration, reflectionTime, maxGuesses]);
 
+    // --------------------------------------------------
+    // Autocomplete
+    // --------------------------------------------------
+
     useEffect(() => {
-        if (guess.trim().length < 3) {
+        if (guess.trim().length < 3 || room?.phase !== "playing") {
             setSuggestions([]);
             setActiveSuggestion(-1);
             return;
         }
 
-        const timer = setTimeout(() => {
+        const timer = window.setTimeout(() => {
             socketRef.current?.emit("autocomplete:search", {
                 query: guess
             });
         }, 200);
 
-        return () => clearTimeout(timer);
-    }, [guess]);
+        return () => window.clearTimeout(timer);
+    }, [guess, room?.phase]);
 
     const selectSuggestion = (value: string) => {
         setGuess(value);
@@ -120,106 +205,223 @@ export default function App(){
     };
 
     const handleGuessKeyDown = (
-    e: React.KeyboardEvent<HTMLInputElement>
-) => {
-    if (e.key === "ArrowDown" && suggestions.length > 0) {
-        e.preventDefault();
+        event: React.KeyboardEvent<HTMLInputElement>
+    ) => {
+        if (event.key === "ArrowDown" && suggestions.length > 0) {
+            event.preventDefault();
 
-        setActiveSuggestion(current =>
-            current >= suggestions.length - 1
-                ? 0
-                : current + 1
-        );
-    }
+            setActiveSuggestion(current =>
+                current >= suggestions.length - 1 ? 0 : current + 1
+            );
+        }
 
-    if (e.key === "ArrowUp" && suggestions.length > 0) {
-        e.preventDefault();
+        if (event.key === "ArrowUp" && suggestions.length > 0) {
+            event.preventDefault();
 
-        setActiveSuggestion(current =>
-            current <= 0
-                ? suggestions.length - 1
-                : current - 1
-        );
-    }
+            setActiveSuggestion(current =>
+                current <= 0 ? suggestions.length - 1 : current - 1
+            );
+        }
 
-    if (
-        e.key === "Enter" &&
-        activeSuggestion >= 0 &&
-        suggestions[activeSuggestion]
-    ) {
-        e.preventDefault();
-        selectSuggestion(suggestions[activeSuggestion]);
-    }
+        if (
+            event.key === "Enter" &&
+            activeSuggestion >= 0 &&
+            suggestions[activeSuggestion]
+        ) {
+            event.preventDefault();
+            selectSuggestion(suggestions[activeSuggestion]);
+        }
 
-    if (e.key === "Escape") {
-        setSuggestions([]);
-        setActiveSuggestion(-1);
-    }
-};
+        if (event.key === "Escape") {
+            setSuggestions([]);
+            setActiveSuggestion(-1);
+        }
+    };
 
-    useEffect(()=>{
-        const s=io();
+    // --------------------------------------------------
+    // Socket.IO connection
+    // --------------------------------------------------
 
-        s.on("autocomplete:results", (results: string[]) => {
+    useEffect(() => {
+        const socket = io();
+
+        socketRef.current = socket;
+
+        socket.on("connect", () => {
+            console.log("[Socket.IO] Connected:", socket.id);
+            setNotice("");
+        });
+
+        socket.on("connect_error", error => {
+            console.error("[Socket.IO] Connection failed:", error.message);
+            setNotice("Server connection failed. Please refresh.");
+        });
+
+        socket.on("autocomplete:results", (results: string[]) => {
             setSuggestions(results);
             setActiveSuggestion(-1);
         });
 
-        s.on("guess:activity", ({ correct }: { correct: boolean }) => {
+        socket.on("guess:activity", ({ correct }: { correct: boolean }) => {
             playGuessSound(correct);
         });
 
-        s.on("connect", () => {
-            console.log("[Socket.IO] Connected:", s.id);
+        socket.on("room:joined", ({ room: joinedRoom, isHost: host }) => {
+            setRoom(joinedRoom);
+            setIsHost(host);
             setNotice("");
-        });
-
-        s.on("connect_error", (err) => {
-            console.error("[Socket.IO] Connection failed:", err.message);
-            setNotice("Server connection failed. Please refresh.");
-        });
-
-        socketRef.current=s;
-        s.on("room:joined",({room:r,isHost:h})=>{setRoom(r);setIsHost(h);setNotice("");setAnswer("");});
-        s.on("room:update",(r:Room)=>setRoom(r));
-        s.on("app:error",(m:string)=>setNotice(m));
-        s.on("round:started",({round,totalRounds,deadline,duration}:any)=>{setAnswer("");setOpeningTitle("");setGuess("");setClipDuration(duration||10);setNotice(`Round ${round} of ${totalRounds}`);setTimeLeft(Math.max(0,Math.ceil((deadline-Date.now())/1000)));});
-        s.on("media:play",({url}:any)=>{setMediaUrl(url);});
-        s.on("media:replay",({url}:any)=>{
-            if(audioRef.current){
-                audioRef.current.src=url;
-                audioRef.current.currentTime=0;
-                void audioRef.current.play().catch(()=>setNotice("Audio playback failed."));
-            }
-        });
-        s.on("round:ended",({answer:a,themeTitle,final}:any)=>{
+            setAnswer("");
+            setOpeningTitle("");
             setGuess("");
-            setSuggestions([]);
-
-            setActiveSuggestion(-1);
-            setAnswer(a);
-            setOpeningTitle(themeTitle||"");
-            setNotice(final?"Game finished!":"Round finished — waiting for the host.");
         });
-        s.on("guess:result",({correct,message}:any)=>{setNotice(message);if(correct)setGuess("");});
-        s.on("host:disconnected",()=>setNotice("The host disconnected."));
-        return()=>{s.disconnect();};
-    },[]);
-    useEffect(()=>{if(!room?.deadline||room.phase!=="playing")return;const t=setInterval(()=>setTimeLeft(Math.max(0,Math.ceil(((room.deadline||0)-Date.now())/1000))),200);return()=>clearInterval(t);},[room?.deadline,room?.phase]);
-    useEffect(()=>{
-        if(mediaUrl&&audioRef.current){
-            audioRef.current.src=mediaUrl;
-            audioRef.current.currentTime=0;
-            void audioRef.current.play().catch(()=>{
-                setNotice("Your browser blocked audio autoplay.");
+
+        socket.on("room:update", (updatedRoom: Room) => {
+            setRoom(updatedRoom);
+        });
+
+        socket.on("app:error", (message: string) => {
+            setNotice(message);
+        });
+
+        socket.on(
+            "round:started",
+            ({ round, totalRounds, deadline, duration: clipLength }: any) => {
+                setAnswer("");
+                setOpeningTitle("");
+                setGuess("");
+                setSuggestions([]);
+                setActiveSuggestion(-1);
+
+                setClipDuration(clipLength || 10);
+
+                setNotice(`Round ${round} of ${totalRounds}`);
+
+                setTimeLeft(
+                    Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+                );
+            }
+        );
+
+        socket.on("media:play", ({ url }: { url: string }) => {
+            setMediaUrl(url);
+        });
+
+        socket.on("media:replay", ({ url }: { url: string }) => {
+            const audio = audioRef.current;
+
+            if (!audio) return;
+
+            audio.src = url;
+            audio.currentTime = 0;
+
+            void audio.play().catch(() => {
+                setNotice("Audio playback failed.");
             });
+        });
+
+        socket.on(
+            "round:ended",
+            ({
+                answer: revealedAnswer,
+                themeTitle,
+                final
+            }: {
+                answer: string;
+                themeTitle: string;
+                final: boolean;
+            }) => {
+                setGuess("");
+                setSuggestions([]);
+                setActiveSuggestion(-1);
+
+                setAnswer(revealedAnswer);
+                setOpeningTitle(themeTitle || "");
+
+                setNotice(
+                    final
+                        ? "Game finished!"
+                        : "Round finished — waiting for the host."
+                );
+            }
+        );
+
+        socket.on(
+            "guess:result",
+            ({
+                correct,
+                message
+            }: {
+                correct: boolean;
+                message: string;
+            }) => {
+                setNotice(message);
+
+                if (correct) {
+                    setGuess("");
+                    setSuggestions([]);
+                    setActiveSuggestion(-1);
+                }
+            }
+        );
+
+        socket.on("host:disconnected", () => {
+            setNotice("The host disconnected.");
+        });
+
+        return () => {
+            socket.disconnect();
+            socketRef.current = null;
+        };
+    }, []);
+
+    // --------------------------------------------------
+    // Round timer
+    // --------------------------------------------------
+
+    useEffect(() => {
+        if (!room?.deadline || room.phase !== "playing") return;
+
+        const timer = window.setInterval(() => {
+            setTimeLeft(
+                Math.max(
+                    0,
+                    Math.ceil((room.deadline! - Date.now()) / 1000)
+                )
+            );
+        }, 200);
+
+        return () => window.clearInterval(timer);
+    }, [room?.deadline, room?.phase]);
+
+    // --------------------------------------------------
+    // Audio playback
+    // --------------------------------------------------
+
+    useEffect(() => {
+        if (!mediaUrl || !audioRef.current) return;
+
+        const audio = audioRef.current;
+
+        audio.src = mediaUrl;
+        audio.currentTime = 0;
+
+        void audio.play().catch(() => {
+            setNotice("Your browser blocked audio autoplay.");
+        });
+    }, [mediaUrl]);
+
+    // --------------------------------------------------
+    // Actions
+    // --------------------------------------------------
+
+    const createRoom = () => {
+        if (!name.trim()) {
+            setNotice("Choose a username first.");
+            return;
         }
-    },[mediaUrl]);
-    const create = () => {
-        if (!name.trim()) return setNotice("Choose a username first.");
 
         socketRef.current?.emit("room:create", {
-            name,
+            name: name.trim(),
             mode,
             totalRounds: rounds,
             duration,
@@ -227,206 +429,664 @@ export default function App(){
             maxGuesses
         });
     };
-    const join=()=>{if(!name.trim())return setNotice("Choose a username first.");socketRef.current?.emit("room:join",{name,code});};
-    const submit=(e:React.FormEvent)=>{e.preventDefault();socketRef.current?.emit("guess:submit",{guess});setSuggestions([]);
-setActiveSuggestion(-1);};
-    const leave=()=>{window.location.reload();};
-    const me=room?.players.find(p=>p.id===socketRef.current?.id);
-    const sorted=[...(room?.players||[])].sort((a,b)=>b.score-a.score);
-    return <main className="shell">
-        <header><div className="brand"><span className="brand-icon">音</span><div><b>OP BLIND TEST</b><small>ANIME OPENING PARTY</small></div></div><span className="pill">PRIVATE ROOMS · NO ACCOUNTS</span></header>
-        {!room?<section className="home">
-            <div className="hero"><div className="eyebrow">🎧 THE ULTIMATE ANIME QUIZ</div><h1>How well do you<br/><em>know your OPs?</em></h1><p>Create a private room, invite your friends, and prove your anime knowledge.</p></div>
-            <div className="panel setup"><label>Your username</label><input value={name} onChange={e=>setName(e.target.value)} maxLength={20} placeholder="e.g. senpai42"/>
-                <div className="divider"/><h3>Create a room</h3>
-                <label>Game mode</label><div className="modegrid"><button className={mode==="first"?"choice active":"choice"} onClick={()=>setMode("first")}><b>⚡ First to guess</b><small>First correct answer wins the round.</small></button><button className={mode==="everyone"?"choice active":"choice"} onClick={()=>setMode("everyone")}><b>👥 Everyone guesses</b><small>Everyone can score before time runs out.</small></button></div>
-                <div className="row"><div><label>Number of rounds</label><select value={rounds} onChange={e=>setRounds(+e.target.value)}>{[5,10,15,20,25,30,40,50].map(n=><option key={n}>{n}</option>)}</select></div><div><label>Excerpt duration</label><select value={duration} onChange={e=>setDuration(+e.target.value)}>{[1,3,5,10,15,20,30,45,60].map(n=><option value={n}>{n}s</option>)}</select></div></div>
-                <div className="row"><div>
-                    <label>Reflection time</label>
-                    <select
-                        value={reflectionTime}
-                        onChange={e => setReflectionTime(Number(e.target.value))}
-                    >
-                        {[10, 15, 20, 30, 45, 60].map(seconds => (
-                            <option key={seconds} value={seconds}>
-                                {seconds} seconds
-                            </option>
-                        ))}
-                    </select>
-                </div><div>
-                    <label>
-                        Maximum guesses per player
-                    </label>
 
-                        <select
-                            value={maxGuesses}
-                            onChange={e => setMaxGuesses(Number(e.target.value))}
-                        >
-                            <option value={0}>Unlimited</option>
-                            <option value={1}>1 guess</option>
-                            <option value={2}>2 guesses</option>
-                            <option value={3}>3 guesses</option>
-                            <option value={5}>5 guesses</option>
-                            <option value={10}>10 guesses</option>
-                            <option value={20}>20 guesses</option>
-                        </select>
-                </div></div>
-                <button className="primary full" onClick={create}>Create private room <span>→</span></button>
-                <div className="divider"/><h3>Join a room</h3><div className="joinrow"><input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button className="secondary" onClick={join}>Join room</button></div>
-                {notice&&<p className="notice">{notice}</p>}
-            </div>
-        </section>:<section className="game">
-            <div className="gamebar"><div><span className="eyebrow">ROOM CODE</span><strong className="roomcode">{room.code}</strong><button className="copy" onClick={()=>navigator.clipboard?.writeText(room.code)}>Copy</button></div><div className="roundcount">{room.phase==="lobby"?"LOBBY":room.phase==="finished"?"FINAL RESULTS":`ROUND ${room.round} / ${room.totalRounds}`}</div><button className="quiet" onClick={leave}>Leave room ↗</button></div>
-            {room.phase==="lobby"?<div className="panel lobby"><div className="eyebrow">THE CREW IS ASSEMBLING</div><h2>Waiting for players<span className="dot">.</span></h2><p>Share the room code with your friends to invite them.</p><div className="players">{room.players.map(p=><div className="player" key={p.id}><span className="avatar">{p.name.slice(0,1).toUpperCase()}</span><b>{p.name}</b>{p.id===room.hostId&&<span className="hosttag">HOST</span>}</div>)}</div>{isHost?<button className="primary" onClick={()=>socketRef.current?.emit("game:start")}>Start game <span>→</span></button>:<p className="muted">The host will start the game when everyone is ready.</p>}</div>:
-            <><div className="playgrid"><div className="panel stage"><div className="stagehead"><span className="eyebrow">{room.phase==="finished"?"THAT'S A WRAP":room.phase==="playing"?"NOW PLAYING":"ROUND COMPLETE"}</span><span className="timer">{room.phase==="playing"?`${timeLeft}s`:"—"}</span></div><div className="disc"><div className="discinner">♪</div></div><h2>{room.phase==="playing"?"Name that anime!":room.phase==="finished"?"Game over!":"Nice round."}</h2><p>{room.phase==="playing"?"Listen to the opening and guess the anime title.":room.phase==="finished"?"Here are the final scores.":"Waiting for the host to start the next round."}</p>
-                <audio
-                    ref={audioRef}
-                    onTimeUpdate={e=>{
-                        const a=e.currentTarget;
-                        if(a.currentTime>=clipDuration){
-                            a.pause();
-                            a.currentTime=0;
-                        }
-                    }}
-                />
-                <div className="volume-control">
-                    <span>🔈</span>
-                    <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        defaultValue="0.7"
-                        onChange={e => {
-                            if (audioRef.current) {
-                                audioRef.current.volume = Number(e.target.value);
-                            }
-                        }}
-                    />
-                    <span>🔊</span>
-                </div>
-                {isHost && room.phase === "playing" && (
-                    <div className="host-controls">
-                        <button
-                            className="secondary replay"
-                            onClick={() => socketRef.current?.emit("game:replay")}
-                        >
-                            ↻ Replay excerpt from start
-                        </button>
+    const joinRoom = () => {
+        if (!name.trim()) {
+            setNotice("Choose a username first.");
+            return;
+        }
 
-                        <button
-                            className="skip-button"
-                            onClick={() => socketRef.current?.emit("round:skip")}
-                        >
-                            Skip round
-                        </button>
+        socketRef.current?.emit("room:join", {
+            name: name.trim(),
+            code: code.trim().toUpperCase()
+        });
+    };
+
+    const submitGuess = (event: React.FormEvent) => {
+        event.preventDefault();
+
+        setSuggestions([]);
+        setActiveSuggestion(-1);
+
+        if (!guess.trim()) return;
+
+        socketRef.current?.emit("guess:submit", {
+            guess: guess.trim()
+        });
+    };
+
+    const leaveRoom = () => {
+        window.location.reload();
+    };
+
+    const replayAudio = () => {
+        socketRef.current?.emit("game:replay");
+    };
+
+    const skipRound = () => {
+        socketRef.current?.emit("round:skip");
+    };
+
+    const nextRound = () => {
+        socketRef.current?.emit("round:next");
+    };
+
+    const restartGame = () => {
+        socketRef.current?.emit("game:restart");
+    };
+
+    // --------------------------------------------------
+    // Reusable player list
+    // --------------------------------------------------
+
+    const renderFinalLeaderboard = () => (
+        <div className="panel final-leaderboard">
+            <span className="eyebrow">GAME OVER</span>
+            <h2>🏆 Final Leaderboard</h2>
+
+            {sortedPlayers.map((player, index) => (
+                <div
+                    className={`final-player rank-${index + 1}`}
+                    key={player.id}
+                >
+                    <span className="final-rank">
+                        {index === 0 ? "🏆" : `#${index + 1}`}
+                    </span>
+
+                    <span className="avatar">
+                        {player.name.slice(0, 1).toUpperCase()}
+                    </span>
+
+                    <div className="final-identity">
+                        <b>{player.name}</b>
+                        <small>
+                            {index === 0 ? "WINNER" : "PLAYER"}
+                        </small>
                     </div>
-                )}
-                {room.phase === "playing" && (
-    <form className="guessform" onSubmit={submit}>
-        <div className="autocomplete">
-            <input
-                type="text"
-                value={guess}
-                onChange={e => setGuess(e.target.value)}
-                onKeyDown={handleGuessKeyDown}
-                placeholder="Type the anime name..."
-                autoComplete="off"
-                disabled={!!me?.guessed}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={suggestions.length > 0}
-            />
 
-            {suggestions.length > 0 && !me?.guessed && (
-                <div className="autocomplete-dropdown" role="listbox">
-                    {suggestions.map((suggestion, index) => (
-                        <button
-                            key={suggestion}
-                            type="button"
-                            className={
-                                index === activeSuggestion
-                                    ? "autocomplete-option active"
-                                    : "autocomplete-option"
-                            }
-                            role="option"
-                            aria-selected={index === activeSuggestion}
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => selectSuggestion(suggestion)}
-                        >
-                            {suggestion}
-                        </button>
-                    ))}
+                    <strong>{player.score}</strong>
                 </div>
+            ))}
+
+            {isHost && (
+                <button className="primary" onClick={restartGame}>
+                    Play again <span>↻</span>
+                </button>
             )}
         </div>
+    );
 
-        <button
-            className="primary"
-            type="submit"
-            disabled={!!me?.guessed || !guess.trim()}
-        >
-            Guess
-        </button>
-    </form>
-)}
-                {me?.guessed&&room.phase==="playing"&&<div className="success">✓ Correct — you've scored this round!</div>}
-                {answer&&(
-                    <div className="answer">
-                        <small>THE ANSWER</small>
-                        <b>{answer}</b>
-                        {openingTitle&&<p>Opening: {openingTitle}</p>}
+    // --------------------------------------------------
+    // Main render
+    // --------------------------------------------------
+
+    return (
+        <main className="shell">
+            <header>
+                <div className="brand">
+                    <span className="brand-icon">音</span>
+
+                    <div>
+                        <b>OP BLIND TEST</b>
+                        <small>ANIME OPENING PARTY</small>
                     </div>
-                )}
-                {notice&&<p className="notice">{notice}</p>}
-                {isHost&&room.phase==="between"&&<button className="primary next" onClick={()=>socketRef.current?.emit("round:next")}>Next round <span>→</span></button>}
-                {isHost && room.phase === "finished" && (
-                    <button
-                        className="primary next"
-                        onClick={() => socketRef.current?.emit("game:restart")}
-                    >
-                        Play again <span>↻</span>
-                    </button>
-                )}
                 </div>
-<aside className="panel scoreboard">
-    <div className="scorehead">
-        <div>
-            <span className="eyebrow">LIVE RANKING</span>
-            <h3>Players</h3>
-        </div>
-        <span className="count">{room.players.length}</span>
-    </div>
 
-    {sorted.map((p, i) => (
-        <div className="scoreplayer" key={p.id}>
-            <span className="rank">{i + 1}</span>
-            <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>
+                <span className="pill">
+                    PRIVATE ROOMS · NO ACCOUNTS
+                </span>
+            </header>
 
-            <div className="scoreidentity">
-                <b>{p.name}{p.id === room.hostId ? " ✦" : ""}</b>
+            {/* HOME SCREEN */}
+            {!room && (
+                <section className="home">
+                    <div className="hero">
+                        <div className="eyebrow">
+                            🎧 THE ULTIMATE ANIME QUIZ
+                        </div>
 
-                <small>
-                    {p.connected
-                        ? (p.guessed && room.phase === "playing" ? "GUESSED" : "CONNECTED")
-                        : "DISCONNECTED"}
-                </small>
+                        <h1>
+                            How well do you
+                            <br />
+                            <em>know your OPs?</em>
+                        </h1>
 
-                {room.maxGuesses > 0 && room.phase === "playing" && (
-                    <small>
-                        {Math.max(0, room.maxGuesses - (p.guessesUsed ?? 0))} guesses left
-                    </small>
-                )}
-            </div>
+                        <p>
+                            Create a private room, invite your friends,
+                            and prove your anime knowledge.
+                        </p>
+                    </div>
 
-            <strong>{p.score}</strong>
-        </div>
-    ))}
-</aside>
-</div>
-</>
-            }
-            </section>}
-            <footer><span>OP BLIND TEST</span><span>Made for anime nights with friends.</span></footer>
-                </main>
+                    <div className="panel setup">
+                        <label>Your username</label>
+
+                        <input
+                            value={name}
+                            onChange={event => setName(event.target.value)}
+                            maxLength={20}
+                            placeholder="e.g. senpai42"
+                        />
+
+                        <div className="divider" />
+
+                        <h3>Create a room</h3>
+
+                        <label>Game mode</label>
+
+                        <div className="modegrid">
+                            <button
+                                className={
+                                    mode === "first"
+                                        ? "choice active"
+                                        : "choice"
+                                }
+                                onClick={() => setMode("first")}
+                            >
+                                <b>⚡ First to guess</b>
+                                <small>
+                                    First correct answer wins the round.
+                                </small>
+                            </button>
+
+                            <button
+                                className={
+                                    mode === "everyone"
+                                        ? "choice active"
+                                        : "choice"
+                                }
+                                onClick={() => setMode("everyone")}
+                            >
+                                <b>👥 Everyone guesses</b>
+                                <small>
+                                    Everyone can score before time runs out.
+                                </small>
+                            </button>
+                        </div>
+
+                        <div className="row">
+                            <div>
+                                <label>Number of rounds</label>
+
+                                <select
+                                    value={rounds}
+                                    onChange={event =>
+                                        setRounds(Number(event.target.value))
+                                    }
+                                >
+                                    {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
+                                        <option key={n} value={n}>
+                                            {n}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label>Excerpt duration</label>
+
+                                <select
+                                    value={duration}
+                                    onChange={event =>
+                                        setDuration(Number(event.target.value))
+                                    }
+                                >
+                                    {[1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
+                                        <option key={n} value={n}>
+                                            {n}s
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="row">
+                            <div>
+                                <label>Reflection time</label>
+
+                                <select
+                                    value={reflectionTime}
+                                    onChange={event =>
+                                        setReflectionTime(
+                                            Number(event.target.value)
+                                        )
+                                    }
+                                >
+                                    {[10, 15, 20, 30, 45, 60].map(seconds => (
+                                        <option
+                                            key={seconds}
+                                            value={seconds}
+                                        >
+                                            {seconds} seconds
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label>Maximum guesses per player</label>
+
+                                <select
+                                    value={maxGuesses}
+                                    onChange={event =>
+                                        setMaxGuesses(
+                                            Number(event.target.value)
+                                        )
+                                    }
+                                >
+                                    <option value={0}>Unlimited</option>
+                                    <option value={1}>1 guess</option>
+                                    <option value={2}>2 guesses</option>
+                                    <option value={3}>3 guesses</option>
+                                    <option value={5}>5 guesses</option>
+                                    <option value={10}>10 guesses</option>
+                                    <option value={20}>20 guesses</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button
+                            className="primary full"
+                            onClick={createRoom}
+                        >
+                            Create private room <span>→</span>
+                        </button>
+
+                        <div className="divider" />
+
+                        <h3>Join a room</h3>
+
+                        <div className="joinrow">
+                            <input
+                                value={code}
+                                onChange={event =>
+                                    setCode(event.target.value.toUpperCase())
+                                }
+                                maxLength={6}
+                                placeholder="ROOM CODE"
+                            />
+
+                            <button
+                                className="secondary"
+                                onClick={joinRoom}
+                            >
+                                Join room
+                            </button>
+                        </div>
+
+                        {notice && <p className="notice">{notice}</p>}
+                    </div>
+                </section>
+            )}
+
+            {/* ROOM SCREEN */}
+            {room && (
+                <section className="game">
+                    {/* Room header */}
+                    <div className="gamebar">
+                        <div>
+                            <span className="eyebrow">ROOM CODE</span>
+                            <strong className="roomcode">
+                                {room.code}
+                            </strong>
+
+                            <button
+                                className="copy"
+                                onClick={() =>
+                                    navigator.clipboard?.writeText(room.code)
+                                }
+                            >
+                                Copy
+                            </button>
+                        </div>
+
+                        <div className="roundcount">
+                            {room.phase === "lobby"
+                                ? "LOBBY"
+                                : room.phase === "finished"
+                                    ? "FINAL RESULTS"
+                                    : `ROUND ${room.round} / ${room.totalRounds}`}
+                        </div>
+
+                        <button className="quiet" onClick={leaveRoom}>
+                            Leave room ↗
+                        </button>
+                    </div>
+
+                    {/* FINAL RESULTS: no game stage or scoreboard */}
+                    {room.phase === "finished" && (
+                        <section className="final-screen">
+                            {renderFinalLeaderboard()}
+                        </section>
+                    )}
+
+                    {/* LOBBY */}
+                    {room.phase === "lobby" && (
+                        <div className="panel lobby">
+                            <div className="eyebrow">
+                                THE CREW IS ASSEMBLING
+                            </div>
+
+                            <h2>
+                                Waiting for players
+                                <span className="dot">.</span>
+                            </h2>
+
+                            <p>
+                                Share the room code with your friends to invite
+                                them.
+                            </p>
+
+                            <div className="players">
+                                {room.players.map(player => (
+                                    <div className="player" key={player.id}>
+                                        <span className="avatar">
+                                            {player.name
+                                                .slice(0, 1)
+                                                .toUpperCase()}
+                                        </span>
+
+                                        <b>{player.name}</b>
+
+                                        {player.id === room.hostId && (
+                                            <span className="hosttag">
+                                                HOST
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+
+                            {isHost ? (
+                                <button
+                                    className="primary"
+                                    onClick={() =>
+                                        socketRef.current?.emit("game:start")
+                                    }
+                                >
+                                    Start game <span>→</span>
+                                </button>
+                            ) : (
+                                <p className="muted">
+                                    The host will start the game when everyone
+                                    is ready.
+                                </p>
+                            )}
+                        </div>
+                    )}
+
+                    {/* ACTIVE GAME */}
+                    {(room.phase === "playing" ||
+                        room.phase === "between") && (
+                        <div className="playgrid">
+                            <div className="panel stage">
+                                <div className="stagehead">
+                                    <span className="eyebrow">
+                                        {room.phase === "playing"
+                                            ? "NOW PLAYING"
+                                            : "ROUND COMPLETE"}
+                                    </span>
+
+                                    <span className="timer">
+                                        {room.phase === "playing"
+                                            ? `${timeLeft}s`
+                                            : "—"}
+                                    </span>
+                                </div>
+
+                                <div className="disc">
+                                    <div className="discinner">♪</div>
+                                </div>
+
+                                <h2>
+                                    {room.phase === "playing"
+                                        ? "Name that anime!"
+                                        : "Nice round."}
+                                </h2>
+
+                                <p>
+                                    {room.phase === "playing"
+                                        ? "Listen to the opening and guess the anime title."
+                                        : "Waiting for the host to start the next round."}
+                                </p>
+
+                                {/* Hidden audio player */}
+                                <audio
+                                    ref={audioRef}
+                                    onTimeUpdate={event => {
+                                        const audio = event.currentTarget;
+
+                                        if (
+                                            audio.currentTime >= clipDuration
+                                        ) {
+                                            audio.pause();
+                                            audio.currentTime = 0;
+                                        }
+                                    }}
+                                />
+
+                                {/* Volume */}
+                                <div className="volume-control">
+                                    <span>🔈</span>
+
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max="1"
+                                        step="0.01"
+                                        defaultValue="0.7"
+                                        onChange={event => {
+                                            if (audioRef.current) {
+                                                audioRef.current.volume =
+                                                    Number(event.target.value);
+                                            }
+                                        }}
+                                    />
+
+                                    <span>🔊</span>
+                                </div>
+
+                                {/* Host controls */}
+                                {isHost && room.phase === "playing" && (
+                                    <div className="host-controls">
+                                        <button
+                                            className="secondary replay"
+                                            onClick={replayAudio}
+                                        >
+                                            ↻ Replay excerpt from start
+                                        </button>
+
+                                        <button
+                                            className="skip-button"
+                                            onClick={skipRound}
+                                        >
+                                            Skip round
+                                        </button>
+                                    </div>
+                                )}
+
+                                {/* Guess form */}
+                                {room.phase === "playing" && (
+                                    <form
+                                        className="guessform"
+                                        onSubmit={submitGuess}
+                                    >
+                                        <div className="autocomplete">
+                                            <input
+                                                type="text"
+                                                value={guess}
+                                                onChange={event =>
+                                                    setGuess(event.target.value)
+                                                }
+                                                onKeyDown={handleGuessKeyDown}
+                                                placeholder="Type the anime name..."
+                                                autoComplete="off"
+                                                disabled={!!me?.guessed}
+                                                role="combobox"
+                                                aria-autocomplete="list"
+                                                aria-expanded={
+                                                    suggestions.length > 0
+                                                }
+                                            />
+
+                                            {suggestions.length > 0 &&
+                                                !me?.guessed && (
+                                                    <div
+                                                        className="autocomplete-dropdown"
+                                                        role="listbox"
+                                                    >
+                                                        {suggestions.map(
+                                                            (suggestion, index) => (
+                                                                <button
+                                                                    key={suggestion}
+                                                                    type="button"
+                                                                    className={
+                                                                        index ===
+                                                                        activeSuggestion
+                                                                            ? "autocomplete-option active"
+                                                                            : "autocomplete-option"
+                                                                    }
+                                                                    role="option"
+                                                                    aria-selected={
+                                                                        index ===
+                                                                        activeSuggestion
+                                                                    }
+                                                                    onMouseDown={event =>
+                                                                        event.preventDefault()
+                                                                    }
+                                                                    onClick={() =>
+                                                                        selectSuggestion(
+                                                                            suggestion
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {suggestion}
+                                                                </button>
+                                                            )
+                                                        )}
+                                                    </div>
+                                                )}
+                                        </div>
+
+                                        <button
+                                            className="primary"
+                                            type="submit"
+                                            disabled={
+                                                !!me?.guessed ||
+                                                !guess.trim()
+                                            }
+                                        >
+                                            Guess
+                                        </button>
+                                    </form>
+                                )}
+
+                                {me?.guessed &&
+                                    room.phase === "playing" && (
+                                        <div className="success">
+                                            ✓ Correct — you've scored this
+                                            round!
+                                        </div>
+                                    )}
+
+                                {/* Answer is only shown after the round */}
+                                {answer && room.phase === "between" && (
+                                    <div className="answer">
+                                        <small>THE ANSWER</small>
+                                        <b>{answer}</b>
+
+                                        {openingTitle && (
+                                            <p>Opening: {openingTitle}</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {notice && <p className="notice">{notice}</p>}
+
+                                {/* Host next round button */}
+                                {isHost && room.phase === "between" && (
+                                    <button
+                                        className="primary next"
+                                        onClick={nextRound}
+                                    >
+                                        Next round <span>→</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* Live scoreboard */}
+                            <aside className="panel scoreboard">
+                                <div className="scorehead">
+                                    <div>
+                                        <span className="eyebrow">
+                                            LIVE RANKING
+                                        </span>
+                                        <h3>Players</h3>
+                                    </div>
+
+                                    <span className="count">
+                                        {room.players.length}
+                                    </span>
+                                </div>
+
+                                {sortedPlayers.map((player, index) => (
+                                    <div
+                                        className="scoreplayer"
+                                        key={player.id}
+                                    >
+                                        <span className="rank">
+                                            {index + 1}
+                                        </span>
+
+                                        <span className="avatar">
+                                            {player.name
+                                                .slice(0, 1)
+                                                .toUpperCase()}
+                                        </span>
+
+                                        <div className="scoreidentity">
+                                            <b>
+                                                {player.name}
+                                                {player.id === room.hostId
+                                                    ? " ✦"
+                                                    : ""}
+                                            </b>
+
+                                            <small>
+                                                {!player.connected
+                                                    ? "DISCONNECTED"
+                                                    : player.guessed &&
+                                                        room.phase === "playing"
+                                                        ? "GUESSED"
+                                                        : "CONNECTED"}
+                                            </small>
+
+                                            {room.maxGuesses > 0 &&
+                                                room.phase === "playing" && (
+                                                    <small>
+                                                        {Math.max(
+                                                            0,
+                                                            room.maxGuesses -
+                                                                (player.guessesUsed ??
+                                                                    0)
+                                                        )}{" "}
+                                                        guesses left
+                                                    </small>
+                                                )}
+                                        </div>
+
+                                        <strong>{player.score}</strong>
+                                    </div>
+                                ))}
+                            </aside>
+                        </div>
+                    )}
+                </section>
+            )}
+
+            <footer>
+                <span>OP BLIND TEST</span>
+                <span>Made for anime nights with friends.</span>
+            </footer>
+        </main>
+    );
 }
