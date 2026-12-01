@@ -1178,6 +1178,40 @@ io.on("connection", socket => {
 
         finishRound(r);
     });
+
+    // --------------------------------------------------------
+    // PLAY AGAIN — HOST ONLY
+    // --------------------------------------------------------
+
+    socket.on("game:restart", () => {
+        const r = getRoom(socket);
+
+        if (!r || r.hostId !== socket.id) {
+            return error(socket, "Only the host can restart the game.");
+        }
+
+        if (r.phase !== "finished") {
+            return error(socket, "The current game isn't finished.");
+        }
+
+        clearTimer(r);
+
+        r.phase = "lobby";
+        r.round = 0;
+        r.used.clear();
+        r.lastAnime = undefined;
+        r.theme = undefined;
+        r.deadline = undefined;
+        r.answers = {};
+
+        for (const p of r.players.values()) {
+            p.score = 0;
+            p.guessed = false;
+        }
+
+        io.to(r.code).emit("game:restarted");
+        emitRoom(r);
+    });
 });
 
 // ============================================================

@@ -184,7 +184,14 @@ export default function App(){
                 )}
                 {notice&&<p className="notice">{notice}</p>}
                 {isHost&&room.phase==="between"&&<button className="primary next" onClick={()=>socketRef.current?.emit("round:next")}>Next round <span>→</span></button>}
-                {isHost&&room.phase==="finished"&&<button className="primary next" onClick={leave}>Back to home <span>→</span></button>}
+                {isHost && room.phase === "finished" && (
+                    <button
+                        className="primary next"
+                        onClick={() => socketRef.current?.emit("game:restart")}
+                    >
+                        Play again <span>↻</span>
+                    </button>
+                )}
             </div><aside className="panel scoreboard"><div className="scorehead"><div><span className="eyebrow">LIVE RANKING</span><h3>Players</h3></div><span className="count">{room.players.length}</span></div>{sorted.map((p,i)=><div className="scoreplayer" key={p.id}><span className="rank">{i+1}</span><span className="avatar">{p.name.slice(0,1).toUpperCase()}</span><div className="scoreidentity"><b>{p.name}{p.id===room.hostId?" ✦":""}</b><small>{p.connected?(p.guessed&&room.phase==="playing"?"GUESSED":"CONNECTED"):"DISCONNECTED"}</small></div><strong>{p.score}</strong></div>)}</aside></div></>}
             </section>}
             <footer><span>OP BLIND TEST</span><span>Made for anime nights with friends.</span></footer>
