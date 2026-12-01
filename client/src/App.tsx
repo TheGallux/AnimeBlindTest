@@ -8,6 +8,7 @@ export default function App(){
     const [name,setName]=useState(""),[code,setCode]=useState(""),[room,setRoom]=useState<Room|null>(null),[isHost,setIsHost]=useState(false);
     const [mode,setMode]=useState<"first"|"everyone">("first"),[rounds,setRounds]=useState(10),[duration,setDuration]=useState(10);
     const [guess,setGuess]=useState(""),[notice,setNotice]=useState(""),[answer,setAnswer]=useState(""),[openingTitle,setOpeningTitle]=useState(""),[mediaUrl,setMediaUrl]=useState("");
+    const [reflectionTime, setReflectionTime] = useState(30);
     const [timeLeft,setTimeLeft]=useState(30),[clipDuration,setClipDuration]=useState(10);
 
     const playGuessSound = (correct: boolean) => {
@@ -108,7 +109,17 @@ export default function App(){
             });
         }
     },[mediaUrl]);
-    const create=()=>{if(!name.trim())return setNotice("Choose a username first.");socketRef.current?.emit("room:create",{name,mode,totalRounds:rounds,duration});};
+    const create = () => {
+        if (!name.trim()) return setNotice("Choose a username first.");
+
+        socketRef.current?.emit("room:create", {
+            name,
+            mode,
+            totalRounds: rounds,
+            duration,
+            reflectionTime
+        });
+    };
     const join=()=>{if(!name.trim())return setNotice("Choose a username first.");socketRef.current?.emit("room:join",{name,code});};
     const submit=(e:React.FormEvent)=>{e.preventDefault();socketRef.current?.emit("guess:submit",{guess});};
     const leave=()=>{window.location.reload();};
@@ -122,6 +133,19 @@ export default function App(){
                 <div className="divider"/><h3>Create a room</h3>
                 <label>Game mode</label><div className="modegrid"><button className={mode==="first"?"choice active":"choice"} onClick={()=>setMode("first")}><b>⚡ First to guess</b><small>First correct answer wins the round.</small></button><button className={mode==="everyone"?"choice active":"choice"} onClick={()=>setMode("everyone")}><b>👥 Everyone guesses</b><small>Everyone can score before time runs out.</small></button></div>
                 <div className="row"><div><label>Number of rounds</label><select value={rounds} onChange={e=>setRounds(+e.target.value)}>{[5,10,15,20,25,30,40,50].map(n=><option key={n}>{n}</option>)}</select></div><div><label>Excerpt duration</label><select value={duration} onChange={e=>setDuration(+e.target.value)}>{[1,3,5,10,15,20,30,45,60].map(n=><option value={n}>{n}s</option>)}</select></div></div>
+                <div className="row"><div>
+                    <label>Reflection time</label>
+                    <select
+                        value={reflectionTime}
+                        onChange={e => setReflectionTime(Number(e.target.value))}
+                    >
+                        {[10, 15, 20, 30, 45, 60].map(seconds => (
+                            <option key={seconds} value={seconds}>
+                                {seconds} seconds
+                            </option>
+                        ))}
+                    </select>
+                </div></div>
                 <button className="primary full" onClick={create}>Create private room <span>→</span></button>
                 <div className="divider"/><h3>Join a room</h3><div className="joinrow"><input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button className="secondary" onClick={join}>Join room</button></div>
                 {notice&&<p className="notice">{notice}</p>}

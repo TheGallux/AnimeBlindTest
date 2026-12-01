@@ -66,6 +66,7 @@ type Room = {
     used: Set<string>;
     lastAnime?: string;
     answers: Record<string, string>;
+    reflectionTime: number;
 };
 
 // ============================================================
@@ -758,7 +759,7 @@ async function startRound(r: Room) {
         }
 
         r.phase = "playing";
-        r.deadline = Date.now() + 30000;
+        r.deadline = Date.now() + r.reflectionTime * 1000;
 
         io.to(r.code).emit("round:started", {
             round: r.round,
@@ -777,9 +778,7 @@ async function startRound(r: Room) {
 
         r.timer = setTimeout(
             () => finishRound(r),
-            r.mode === "everyone"
-                ? 30000
-                : Math.max(30000, r.duration * 1000 + 10000)
+            r.reflectionTime * 1000
         );
 
         emitRoom(r);
@@ -815,7 +814,7 @@ io.on("connection", socket => {
 
     socket.on(
         "room:create",
-        ({ name, mode, totalRounds, duration }: any) => {
+        ({ name, mode, totalRounds, duration, reflectionTime }: any) => {
 
             const clean = String(name || "")
                 .trim()
@@ -852,7 +851,12 @@ io.on("connection", socket => {
 
                 round: 0,
                 used: new Set(),
-                answers: {}
+                answers: {},
+
+                reflectionTime: Math.min(
+                    60,
+                    Math.max(10, Number(reflectionTime) || 30)
+                )
             };
 
             r.players.set(socket.id, {
