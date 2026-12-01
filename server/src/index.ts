@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { createServer } from "http";
 import { Server, Socket } from "socket.io";
+import { randomUUID, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,8 @@ type Phase = "lobby" | "between" | "playing" | "finished";
 
 type Player = {
     id: string;
+    reconnectToken: string;
+    socketId: string;
     name: string;
     score: number;
     connected: boolean;
@@ -267,6 +270,27 @@ try {
 // ============================================================
 // UTILITIES
 // ============================================================
+
+function isHost(socket: Socket, r: Room): boolean {
+    const player = [...r.players.values()].find(
+        p => p.socketId === socket.id
+    );
+
+    return !!player && player.id === r.hostId;
+}
+
+function createPlayer(name: string, socketId: string): Player {
+    return {
+        id: randomUUID(),
+        reconnectToken: randomBytes(32).toString("hex"),
+        socketId,
+        name,
+        score: 0,
+        connected: true,
+        guessed: false,
+        guessesUsed: 0
+    };
+}
 
 function normalizeAnswer(value: string): string {
     return value
@@ -873,8 +897,10 @@ async function startRound(r: Room) {
 
 function getRoom(socket: Socket): Room | undefined {
     for (const r of rooms.values()) {
-        if (r.players.has(socket.id)) {
-            return r;
+        for (const player of r.players.values()) {
+            if (player.socketId === socket.id) {
+                return r;
+            }
         }
     }
 
@@ -909,9 +935,11 @@ io.on("connection", socket => {
                 code = roomCode();
             }
 
+            const host = createPlayer(clean, socket.id);
+
             const r: Room = {
                 code,
-                hostId: socket.id,
+                hostId: host.id,
                 players: new Map(),
                 phase: "lobby",
                 mode: mode === "everyone"
@@ -941,14 +969,7 @@ io.on("connection", socket => {
                 usedFranchises: new Set(),
             };
 
-            r.players.set(socket.id, {
-                id: socket.id,
-                name: clean,
-                score: 0,
-                connected: true,
-                guessed: false,
-                guessedUsed: 0
-            });
+            r.players.set(host.id, host);
 
             rooms.set(code, r);
 
@@ -956,7 +977,8 @@ io.on("connection", socket => {
 
             socket.emit("room:joined", {
                 room: publicRoom(r),
-                isHost: true
+                isHost: true,
+                reconnectToken: host.reconnectToken
             });
 
             emitRoom(r);
@@ -1001,20 +1023,16 @@ io.on("connection", socket => {
                 return error(socket, "Room is full.");
             }
 
-            r.players.set(socket.id, {
-                id: socket.id,
-                name: clean,
-                score: 0,
-                connected: true,
-                guessed: false,
-                guessesUsed: 0,
-            });
+            const player = createPlayer(clean, socket.id);
+
+            r.players.set(player.id, player);
 
             socket.join(r.code);
 
             socket.emit("room:joined", {
                 room: publicRoom(r),
-                isHost: false
+                isHost: false,
+                reconnectToken: player.reconnectToken
             });
 
             emitRoom(r);
@@ -1028,7 +1046,7 @@ io.on("connection", socket => {
     socket.on("game:start", () => {
         const r = getRoom(socket);
 
-        if (!r || r.hostId !== socket.id) {
+        if (!r || !isHost(socket, r)) {
             return error(
                 socket,
                 "Only the host can start the game."
@@ -1066,7 +1084,7 @@ io.on("connection", socket => {
     socket.on("round:next", () => {
         const r = getRoom(socket);
 
-        if (!r || r.hostId !== socket.id) {
+        if (!r || !isHost(socket, r)) {
             return error(
                 socket,
                 "Only the host can start the next round."
@@ -1096,7 +1114,7 @@ io.on("connection", socket => {
     socket.on("game:replay", () => {
         const r = getRoom(socket);
 
-        if (!r || r.hostId !== socket.id) {
+        if (!r || !isHost(socket, r)) {
             return error(
                 socket,
                 "Only the host can replay."
@@ -1134,7 +1152,9 @@ io.on("connection", socket => {
                 return;
             }
 
-            const p = r.players.get(socket.id);
+            const p = [...r.players.values()].find(
+                player => player.socketId === socket.id
+            );
 
             if (!p || p.guessed) {
                 return;
@@ -1222,41 +1242,53 @@ io.on("connection", socket => {
     socket.on("disconnect", () => {
         const r = getRoom(socket);
 
-        if (!r) {
-            return;
-        }
+        if (!r) return;
 
-        const p = r.players.get(socket.id);
+        const player = [...r.players.values()].find(
+            p => p.socketId === socket.id
+        );
 
-        if (p) {
-            p.connected = false;
-        }
+        if (!player) return;
 
-        if (r.hostId === socket.id) {
+        player.connected = false;
+
+        if (r.hostId === player.id) {
             io.to(r.code).emit("host:disconnected");
         }
 
         emitRoom(r);
 
+        // Allow five minutes for reconnection.
         setTimeout(() => {
-            const current = r.players.get(socket.id);
+            const current = r.players.get(player.id);
 
             if (
                 current &&
                 !current.connected &&
-                r.phase !== "playing"
+                current.socketId === socket.id
             ) {
-                r.players.delete(socket.id);
+                r.players.delete(player.id);
+
+                if (r.hostId === player.id) {
+                    // Transfer host to another connected player.
+                    const replacement = [...r.players.values()].find(
+                        p => p.connected
+                    );
+
+                    if (replacement) {
+                        r.hostId = replacement.id;
+                    }
+                }
 
                 if (r.players.size === 0) {
+                    clearTimer(r);
                     rooms.delete(r.code);
                 } else {
                     emitRoom(r);
                 }
             }
-        }, 60000);
+        }, 5 * 60 * 1000);
     });
-
 
     // --------------------------------------------------------
     // SKIP ROUND — HOST ONLY
@@ -1265,7 +1297,7 @@ io.on("connection", socket => {
     socket.on("round:skip", () => {
         const r = getRoom(socket);
 
-        if (!r || r.hostId !== socket.id) {
+        if (!r || !isHost(socket, r)) {
             return error(
                 socket,
                 "Only the host can skip a round."
@@ -1289,7 +1321,7 @@ io.on("connection", socket => {
     socket.on("game:restart", () => {
         const r = getRoom(socket);
 
-        if (!r || r.hostId !== socket.id) {
+        if (!r || !isHost(socket, r)) {
             return error(socket, "Only the host can restart the game.");
         }
 
@@ -1333,6 +1365,61 @@ io.on("connection", socket => {
 
         socket.emit("autocomplete:results", suggestions);
     });
+
+    // --------------------------------------------------------
+    // RECONNECT PLAYER
+    // --------------------------------------------------------
+
+    socket.on(
+        "player:reconnect",
+        ({ code, reconnectToken }: {
+            code: string;
+            reconnectToken: string;
+        }) => {
+            const r = rooms.get(
+                String(code || "").toUpperCase()
+            );
+
+            if (!r) {
+                return error(socket, "This room no longer exists.");
+            }
+
+            const player = [...r.players.values()].find(
+                p => p.reconnectToken === reconnectToken
+            );
+
+            if (!player) {
+                return error(socket, "Player identity not recognized.");
+            }
+
+            // Disconnect an older connection belonging to this player.
+            if (player.socketId !== socket.id) {
+                const oldSocket = io.sockets.sockets.get(player.socketId);
+
+                if (oldSocket) {
+                    oldSocket.disconnect(true);
+                }
+            }
+
+            // Restore the player's current connection.
+            player.socketId = socket.id;
+            player.connected = true;
+
+            socket.join(r.code);
+
+            socket.emit("room:joined", {
+                room: publicRoom(r),
+                isHost: player.id === r.hostId,
+                reconnectToken: player.reconnectToken
+            });
+
+            emitRoom(r);
+
+            console.log(
+                `[Reconnect] ${player.name} reconnected to ${r.code}`
+            );
+        }
+    );
 });
 
 // ============================================================

@@ -32,6 +32,7 @@ type GameSettings = {
     maxGuesses: number;
 };
 
+const RECONNECT_KEY = "animeBlindTestReconnect";
 const SETTINGS_KEY = "animeBlindTestSettings";
 
 export default function App() {
@@ -249,7 +250,21 @@ export default function App() {
 
         socket.on("connect", () => {
             console.log("[Socket.IO] Connected:", socket.id);
-            setNotice("");
+
+            const saved = localStorage.getItem(RECONNECT_KEY);
+
+            if (saved) {
+                try {
+                    const credentials = JSON.parse(saved);
+
+                    socket.emit("player:reconnect", credentials);
+                    setNotice("Reconnecting to your room...");
+                } catch {
+                    localStorage.removeItem(RECONNECT_KEY);
+                }
+            } else {
+                setNotice("");
+            }
         });
 
         socket.on("connect_error", error => {
@@ -266,14 +281,33 @@ export default function App() {
             playGuessSound(correct);
         });
 
-        socket.on("room:joined", ({ room: joinedRoom, isHost: host }) => {
-            setRoom(joinedRoom);
-            setIsHost(host);
-            setNotice("");
-            setAnswer("");
-            setOpeningTitle("");
-            setGuess("");
-        });
+        socket.on(
+            "room:joined",
+            ({
+                room: joinedRoom,
+                isHost: host,
+                reconnectToken
+            }: {
+                room: Room;
+                isHost: boolean;
+                reconnectToken: string;
+            }) => {
+                setRoom(joinedRoom);
+                setIsHost(host);
+                setNotice("");
+                setAnswer("");
+                setOpeningTitle("");
+                setGuess("");
+
+                localStorage.setItem(
+                    RECONNECT_KEY,
+                    JSON.stringify({
+                        code: joinedRoom.code,
+                        reconnectToken
+                    })
+                );
+            }
+        );
 
         socket.on("room:update", (updatedRoom: Room) => {
             setRoom(updatedRoom);
@@ -456,6 +490,7 @@ export default function App() {
     };
 
     const leaveRoom = () => {
+        localStorage.removeItem(RECONNECT_KEY);
         window.location.reload();
     };
 
