@@ -69,6 +69,7 @@ type Room = {
     answers: Record<string, string>;
     reflectionTime: number;
     maxGuesses: number;
+    usedFranchises: Set<string>;
 };
 
 // ============================================================
@@ -734,58 +735,54 @@ async function chooseTheme(r: Room): Promise<Theme> {
         );
     }
 
-    let availableGroups = [...franchiseThemes.entries()]
-        .map(([franchise, themes]) => ({
-            franchise,
-            themes: themes.filter(
-                theme => !r.used.has(theme.url)
-            )
-        }))
-        .filter(group => group.themes.length > 0);
+    // Only franchises with playable openings.
+    const playableFranchises = [...franchiseThemes.entries()]
+        .filter(([, themes]) => themes.length > 0);
 
-    // All openings have been used: start a new cycle.
-    if (availableGroups.length === 0) {
-        r.used.clear();
-
-        availableGroups = [...franchiseThemes.entries()]
-            .filter(([, themes]) => themes.length > 0)
-            .map(([franchise, themes]) => ({
-                franchise,
-                themes
-            }));
+    if (playableFranchises.length === 0) {
+        throw new Error("No playable franchises found.");
     }
 
-    if (availableGroups.length === 0) {
-        throw new Error(
-            "No playable openings found. Check anime-list.json."
-        );
-    }
+    // Franchises not yet used in this cycle.
+    let available = playableFranchises.filter(
+        ([franchise]) => !r.usedFranchises.has(franchise)
+    );
 
-    // Avoid consecutive rounds from the same franchise.
-    if (availableGroups.length > 1) {
-        const alternatives = availableGroups.filter(
-            group => group.franchise !== r.lastAnime
+    // Start a new cycle when every franchise has appeared.
+    if (available.length === 0) {
+        r.usedFranchises.clear();
+
+        available = playableFranchises.filter(
+            ([franchise]) => franchise !== r.lastAnime
         );
 
-        if (alternatives.length > 0) {
-            availableGroups = alternatives;
+        if (available.length === 0) {
+            available = playableFranchises;
         }
     }
 
-    // Uniform probability across franchises.
-    const selectedGroup =
-        availableGroups[
-            Math.floor(
-                Math.random() * availableGroups.length
-            )
-        ];
+    // Avoid consecutive repeats whenever possible.
+    if (available.length > 1) {
+        available = available.filter(
+            ([franchise]) => franchise !== r.lastAnime
+        );
+    }
 
-    // Uniform probability across openings within that franchise.
-    const choices = selectedGroup.themes;
+    // Select a franchise uniformly.
+    const [selectedFranchise, themes] =
+        available[Math.floor(Math.random() * available.length)];
 
-    return choices[
-        Math.floor(Math.random() * choices.length)
-    ];
+    // Select an opening randomly within that franchise.
+    const selectedTheme =
+        themes[Math.floor(Math.random() * themes.length)];
+
+    r.usedFranchises.add(selectedFranchise);
+
+    return {
+        ...selectedTheme,
+        anime: selectedFranchise,
+        franchise: selectedFranchise
+    };
 }
 
 // ============================================================
@@ -831,8 +828,6 @@ async function startRound(r: Room) {
         r.theme = await chooseTheme(r);
 
         r.lastAnime = r.theme.franchise;
-
-        r.used.add(r.theme.url);
 
         r.round++;
         r.answers = {};
@@ -943,6 +938,7 @@ io.on("connection", socket => {
                 ),
 
                 maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
+                usedFranchises: new Set(),
             };
 
             r.players.set(socket.id, {
@@ -1306,6 +1302,7 @@ io.on("connection", socket => {
         r.phase = "lobby";
         r.round = 0;
         r.used.clear();
+        r.usedFranchises.clear();
         r.lastAnime = undefined;
         r.theme = undefined;
         r.deadline = undefined;
