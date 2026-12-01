@@ -64,6 +64,40 @@ export default function App(){
     }, []);
 
     useEffect(() => {
+        const saved = localStorage.getItem("animeBlindTestSettings");
+
+        if (!saved) return;
+
+        try {
+            const settings = JSON.parse(saved);
+
+            if (settings.name) setName(settings.name);
+            if (settings.mode) setMode(settings.mode);
+            if (settings.rounds) setRounds(settings.rounds);
+            if (settings.duration) setDuration(settings.duration);
+            if (settings.reflectionTime) setReflectionTime(settings.reflectionTime);
+            if (settings.maxGuesses) setMaxGuesses(settings.maxGuesses);
+
+        } catch {
+            localStorage.removeItem("animeBlindTestSettings");
+        }
+    }, []);
+
+    useEffect(() => {
+        localStorage.setItem(
+            "animeBlindTestSettings",
+            JSON.stringify({
+                name,
+                mode,
+                rounds,
+                duration,
+                reflectionTime,
+                maxGuesses
+            })
+        );
+    }, [name, mode, rounds, duration, reflectionTime, maxGuesses]);
+
+    useEffect(() => {
         if (guess.trim().length < 3) {
             setSuggestions([]);
             setActiveSuggestion(-1);
