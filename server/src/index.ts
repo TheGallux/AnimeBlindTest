@@ -1,0 +1,1199 @@
+import express from "express";
+import cors from "cors";
+import { createServer } from "http";
+import { Server, Socket } from "socket.io";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// ============================================================
+// TYPES
+// ============================================================
+
+type Mode = "first" | "everyone";
+type Phase = "lobby" | "between" | "playing" | "finished";
+
+type Player = {
+    id: string;
+    name: string;
+    score: number;
+    connected: boolean;
+    guessed: boolean;
+};
+
+type Theme = {
+    anime: string;
+    animeSlug: string;
+    franchise: string;
+    title: string;
+    artist: string;
+    url: string;
+    start: number;
+};
+
+type AnimeData = {
+    name: string;
+    themes: Theme[];
+};
+
+type AnimeConfigEntry = {
+    alternative_names: string[];
+    slugs: string[];
+};
+
+type AnimeConfig = Record<string, AnimeConfigEntry>;
+
+type AppConfig = {
+    selection: {
+        strategy: string;
+        openingStrategy: string;
+    };
+    anime: AnimeConfig[];
+};
+
+type Room = {
+    code: string;
+    hostId: string;
+    players: Map<string, Player>;
+    phase: Phase;
+    mode: Mode;
+    totalRounds: number;
+    duration: number;
+    round: number;
+    theme?: Theme;
+    deadline?: number;
+    timer?: ReturnType<typeof setTimeout>;
+    used: Set<string>;
+    lastAnime?: string;
+    answers: Record<string, string>;
+};
+
+// ============================================================
+// SERVER SETUP
+// ============================================================
+
+const app = express();
+
+app.use(cors({ origin: true }));
+app.use(express.json());
+
+const http = createServer(app);
+
+const io = new Server(http, {
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    }
+});
+
+const rooms = new Map<string, Room>();
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const configPath = path.resolve(
+    here,
+    "../../config/anime-list.json"
+);
+
+const cachePath = path.resolve(
+    here,
+    "../../data/animethemes-cache.json"
+);
+
+const GRAPHQL_URL = "https://graphql.animethemes.moe/";
+
+// ============================================================
+// ANIMETHEMES CACHE AND SHARED STATE
+// ============================================================
+
+const cache = new Map<string, AnimeData>();
+
+const franchiseThemes = new Map<string, Theme[]>();
+
+let animeReady = false;
+
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function loadAnimeCache() {
+    try {
+        if (!fs.existsSync(cachePath)) {
+            console.log("[AnimeThemes] No cache file found. Starting fresh.");
+            return;
+        }
+
+        const raw = JSON.parse(
+            fs.readFileSync(cachePath, "utf8")
+        );
+
+        for (const [slug, data] of Object.entries(raw)) {
+            if (
+                data &&
+                typeof data === "object" &&
+                Array.isArray((data as AnimeData).themes)
+            ) {
+                cache.set(slug, data as AnimeData);
+            }
+        }
+
+        console.log(
+            `[AnimeThemes] Loaded ${cache.size} cached anime.`
+        );
+
+    } catch (error) {
+        console.error(
+            "[AnimeThemes] Could not load cache:",
+            error
+        );
+    }
+}
+
+function saveAnimeCache() {
+    try {
+        fs.mkdirSync(path.dirname(cachePath), {
+            recursive: true
+        });
+
+        const data = Object.fromEntries(cache);
+
+        const temporaryPath = `${cachePath}.tmp`;
+
+        fs.writeFileSync(
+            temporaryPath,
+            JSON.stringify(data, null, 2),
+            "utf8"
+        );
+
+        fs.renameSync(temporaryPath, cachePath);
+
+    } catch (error) {
+        console.error(
+            "[AnimeThemes] Could not save cache:",
+            error
+        );
+    }
+}
+
+loadAnimeCache();
+
+// ============================================================
+// CONFIGURATION
+// ============================================================
+
+let appConfig: AppConfig = {
+    selection: {
+        strategy: "uniform_anime",
+        openingStrategy: "random"
+    },
+    anime: []
+};
+
+let animeConfig: AnimeConfig = {};
+
+try {
+    const raw = JSON.parse(
+        fs.readFileSync(configPath, "utf8")
+    );
+
+    if (!raw || typeof raw !== "object") {
+        throw new Error("Config must be a JSON object.");
+    }
+
+    if (!Array.isArray(raw.anime)) {
+        throw new Error('Config property "anime" must be an array.');
+    }
+
+    if (!raw.selection || typeof raw.selection !== "object") {
+        throw new Error('Config property "selection" must be an object.');
+    }
+
+    // Populate the shared animeConfig variable.
+    animeConfig = {};
+
+    for (const group of raw.anime) {
+        for (const [franchise, entry] of Object.entries(group)) {
+            const configEntry = entry as AnimeConfigEntry;
+
+            if (!Array.isArray(configEntry.slugs)) {
+                console.warn(
+                    `[Config] Skipping ${franchise}: missing slugs array.`
+                );
+                continue;
+            }
+
+            animeConfig[franchise] = {
+                alternative_names: Array.isArray(configEntry.alternative_names)
+                    ? configEntry.alternative_names
+                    : [],
+                slugs: configEntry.slugs
+            };
+        }
+    }
+
+    appConfig = {
+        selection: {
+            strategy: raw.selection.strategy ?? "uniform_anime",
+            openingStrategy: raw.selection.openingStrategy ?? "random"
+        },
+        anime: raw.anime
+    };
+
+    console.log(
+        `[Config] Loaded ${Object.keys(animeConfig).length} franchises.`
+    );
+
+    console.log(
+        "[Config] Selection strategy:",
+        appConfig.selection.strategy
+    );
+
+    console.log(
+        "[Config] Opening strategy:",
+        appConfig.selection.openingStrategy
+    );
+
+} catch (error) {
+    console.error(
+        "[Config] Could not read anime-list.json:",
+        error
+    );
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+
+function normalizeAnswer(value: string): string {
+    return value
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function isCorrectAnswer(
+    guess: string,
+    franchise: string
+): boolean {
+    const normalizedGuess = normalizeAnswer(guess);
+
+    if (!normalizedGuess) {
+        return false;
+    }
+
+    const alternatives =
+        animeConfig[franchise]?.alternative_names ?? [];
+
+    const acceptedNames = [
+        franchise,
+        ...alternatives
+    ];
+
+    return acceptedNames.some(
+        name => normalizeAnswer(name) === normalizedGuess
+    );
+}
+
+const roomCode = () =>
+    Math.random().toString(36).slice(2, 8).toUpperCase();
+
+const publicRoom = (r: Room) => ({
+    code: r.code,
+    hostId: r.hostId,
+    phase: r.phase,
+    mode: r.mode,
+    totalRounds: r.totalRounds,
+    duration: r.duration,
+    round: r.round,
+    deadline: r.deadline,
+
+    players: [...r.players.values()].map(p => ({
+        id: p.id,
+        name: p.name,
+        score: p.score,
+        connected: p.connected,
+        guessed: p.guessed
+    }))
+});
+
+function emitRoom(r: Room) {
+    io.to(r.code).emit("room:update", publicRoom(r));
+}
+
+function error(socket: Socket, message: string) {
+    socket.emit("app:error", message);
+}
+
+function errorForRoom(r: Room, message: string) {
+    io.to(r.code).emit("app:error", message);
+}
+
+// ============================================================
+// ANIMETHEMES GRAPHQL
+// ============================================================
+
+async function fetchAnime(slug: string): Promise<AnimeData> {
+    const cached = cache.get(slug);
+
+    if (cached) {
+        return cached;
+    }
+
+    const query = `
+    query AnimeBySlug($slug: String!) {
+        anime(slug: $slug) {
+            title {
+                romaji
+                english
+                native
+            }
+
+            animethemes {
+                type
+                sequence
+
+                song {
+                    title {
+                        romaji
+                        native
+                    }
+                }
+
+                animethemeentries {
+                    videos {
+                        nodes {
+                            link
+                            resolution
+                        }
+                    }
+                }
+            }
+        }
+    }
+    `;
+
+    const payload = JSON.stringify({
+        query,
+        variables: { slug }
+    });
+
+    const maxAttempts = 5;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            const response = await fetch(GRAPHQL_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: payload,
+                signal: AbortSignal.timeout(30000)
+            });
+
+            if (
+                response.status === 429 ||
+                response.status >= 500
+            ) {
+                if (attempt === maxAttempts) {
+                    throw new Error(
+                        `AnimeThemes HTTP ${response.status}`
+                    );
+                }
+
+                const retryAfter = Number(
+                    response.headers.get("retry-after")
+                );
+
+                const delay =
+                    Number.isFinite(retryAfter) && retryAfter > 0
+                        ? retryAfter * 1000
+                        : 3000 * attempt;
+
+                console.warn(
+                    `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
+                    `Retrying in ${delay / 1000}s...`
+                );
+
+                await sleep(delay);
+                continue;
+            }
+
+            if (!response.ok) {
+                throw new Error(
+                    `AnimeThemes HTTP ${response.status}`
+                );
+            }
+
+            const json: any = await response.json();
+
+            if (json.errors?.length) {
+                throw new Error(
+                    json.errors
+                        .map((e: any) => e.message)
+                        .join("; ")
+                );
+            }
+
+            const anime = json.data?.anime;
+
+            if (!anime) {
+                console.warn(
+                    `[AnimeThemes] Anime not found: ${slug}`
+                );
+
+                const empty: AnimeData = {
+                    name: slug,
+                    themes: []
+                };
+
+                cache.set(slug, empty);
+                saveAnimeCache();
+
+                return empty;
+            }
+
+            const animeName =
+                anime.title?.english ||
+                anime.title?.romaji ||
+                anime.title?.native ||
+                slug;
+
+            const themes: Theme[] = [];
+
+            for (const theme of anime.animethemes ?? []) {
+                // Only openings.
+                if (theme.type !== "OP") {
+                    continue;
+                }
+
+                const videos = (
+                    theme.animethemeentries ?? []
+                )
+                    .flatMap((entry: any) =>
+                        entry.videos?.nodes ?? []
+                    )
+                    .filter((video: any) => video.link);
+
+                if (videos.length === 0) {
+                    continue;
+                }
+
+                // Prefer the highest resolution.
+                const video = [...videos].sort(
+                    (a: any, b: any) =>
+                        (b.resolution ?? 0) -
+                        (a.resolution ?? 0)
+                )[0];
+
+                themes.push({
+                    anime: animeName,
+                    animeSlug: slug,
+                    franchise: "",
+                    title:
+                        theme.song?.title?.romaji ||
+                        theme.song?.title?.native ||
+                        `Opening ${theme.sequence ?? ""}`,
+                    artist: "",
+                    url: video.link,
+                    start: 0
+                });
+            }
+
+            const result: AnimeData = {
+                name: animeName,
+                themes
+            };
+
+            cache.set(slug, result);
+
+            // Persist each successful response immediately.
+            saveAnimeCache();
+
+            console.log(
+                `[AnimeThemes] ${animeName}: ${themes.length} openings found.`
+            );
+
+            return result;
+
+        } catch (e) {
+            if (attempt === maxAttempts) {
+                throw e;
+            }
+
+            const delay = 2000 * attempt;
+
+            console.warn(
+                `[AnimeThemes] Failed ${slug}: ${String(e)}. ` +
+                `Retrying in ${delay / 1000}s...`
+            );
+
+            await sleep(delay);
+        }
+    }
+
+    throw new Error(`Could not load anime: ${slug}`);
+}
+
+// ============================================================
+// PRELOAD ANIME
+// ============================================================
+
+async function preloadAnime() {
+    const entries = Object.entries(animeConfig);
+
+    // Extract slugs from each franchise entry.
+    const allSlugs = [
+        ...new Set(
+            entries.flatMap(([, entry]) =>
+                entry.slugs.filter(
+                    slug =>
+                        typeof slug === "string" &&
+                        slug.trim().length > 0
+                )
+            )
+        )
+    ];
+
+    console.log(
+        `[AnimeThemes] Preparing ${allSlugs.length} anime ` +
+        `across ${entries.length} franchises.`
+    );
+
+    let loaded = 0;
+    let failed = 0;
+
+    // Requests are deliberately sequential to avoid HTTP 429.
+    for (const slug of allSlugs) {
+        try {
+            await fetchAnime(slug);
+            loaded++;
+
+        } catch (e) {
+            failed++;
+
+            console.error(
+                `[AnimeThemes] Could not load ${slug}:`,
+                e
+            );
+        }
+
+        console.log(
+            `[AnimeThemes] Progress: ${loaded + failed}/${allSlugs.length}`
+        );
+
+        await sleep(150);
+    }
+
+    // Build the opening pools for each franchise.
+    franchiseThemes.clear();
+
+    for (const [franchise, entry] of entries) {
+        const themes: Theme[] = [];
+
+        for (const slug of entry.slugs) {
+            const data = cache.get(slug);
+
+            if (!data) {
+                continue;
+            }
+
+            for (const theme of data.themes) {
+                themes.push({
+                    ...theme,
+                    anime: franchise,
+                    franchise
+                });
+            }
+        }
+
+        // Prevent duplicate video URLs within a franchise.
+        const uniqueThemes = [
+            ...new Map(
+                themes.map(theme => [
+                    theme.url,
+                    theme
+                ])
+            ).values()
+        ];
+
+        franchiseThemes.set(
+            franchise,
+            uniqueThemes
+        );
+
+        console.log(
+            `[AnimeThemes] ${franchise}: ${uniqueThemes.length} openings.`
+        );
+    }
+
+    const playable = [...franchiseThemes.values()]
+        .filter(themes => themes.length > 0)
+        .length;
+
+    animeReady = true;
+
+    console.log(
+        `[AnimeThemes] Ready. ` +
+        `${loaded} loaded, ${failed} failed, ` +
+        `${playable} playable franchises.`
+    );
+}
+
+// ============================================================
+// RANDOM THEME SELECTION
+// ============================================================
+
+async function chooseTheme(r: Room): Promise<Theme> {
+    if (!animeReady) {
+        throw new Error(
+            "Anime data is still loading. Please wait a moment."
+        );
+    }
+
+    let availableGroups = [...franchiseThemes.entries()]
+        .map(([franchise, themes]) => ({
+            franchise,
+            themes: themes.filter(
+                theme => !r.used.has(theme.url)
+            )
+        }))
+        .filter(group => group.themes.length > 0);
+
+    // All openings have been used: start a new cycle.
+    if (availableGroups.length === 0) {
+        r.used.clear();
+
+        availableGroups = [...franchiseThemes.entries()]
+            .filter(([, themes]) => themes.length > 0)
+            .map(([franchise, themes]) => ({
+                franchise,
+                themes
+            }));
+    }
+
+    if (availableGroups.length === 0) {
+        throw new Error(
+            "No playable openings found. Check anime-list.json."
+        );
+    }
+
+    // Avoid consecutive rounds from the same franchise.
+    if (availableGroups.length > 1) {
+        const alternatives = availableGroups.filter(
+            group => group.franchise !== r.lastAnime
+        );
+
+        if (alternatives.length > 0) {
+            availableGroups = alternatives;
+        }
+    }
+
+    // Uniform probability across franchises.
+    const selectedGroup =
+        availableGroups[
+            Math.floor(
+                Math.random() * availableGroups.length
+            )
+        ];
+
+    // Uniform probability across openings within that franchise.
+    const choices = selectedGroup.themes;
+
+    return choices[
+        Math.floor(Math.random() * choices.length)
+    ];
+}
+
+// ============================================================
+// GAME LOGIC
+// ============================================================
+
+function clearTimer(r: Room) {
+    if (r.timer) {
+        clearTimeout(r.timer);
+        r.timer = undefined;
+    }
+}
+
+function finishRound(r: Room) {
+    clearTimer(r);
+
+    r.phase =
+        r.round >= r.totalRounds
+            ? "finished"
+            : "between";
+
+    r.deadline = undefined;
+
+    io.to(r.code).emit("round:ended", {
+        answer: r.theme?.anime,
+        themeTitle: r.theme?.title,
+        round: r.round,
+        final: r.phase === "finished"
+    });
+
+    emitRoom(r);
+}
+
+async function startRound(r: Room) {
+    if (
+        r.phase === "playing" ||
+        r.phase === "finished"
+    ) {
+        return;
+    }
+
+    try {
+        r.theme = await chooseTheme(r);
+
+        r.lastAnime = r.theme.franchise;
+
+        r.used.add(r.theme.url);
+
+        r.round++;
+        r.answers = {};
+
+        for (const p of r.players.values()) {
+            p.guessed = false;
+        }
+
+        r.phase = "playing";
+        r.deadline = Date.now() + 30000;
+
+        io.to(r.code).emit("round:started", {
+            round: r.round,
+            totalRounds: r.totalRounds,
+            mode: r.mode,
+            duration: r.duration,
+            deadline: r.deadline
+        });
+
+        // Media URL is sent only while the round is playing.
+        io.to(r.code).emit("media:play", {
+            url: r.theme.url,
+            start: r.theme.start,
+            duration: r.duration
+        });
+
+        r.timer = setTimeout(
+            () => finishRound(r),
+            r.mode === "everyone"
+                ? 30000
+                : Math.max(30000, r.duration * 1000 + 10000)
+        );
+
+        emitRoom(r);
+
+    } catch (e) {
+        r.phase = "between";
+
+        errorForRoom(r, String(e));
+
+        emitRoom(r);
+    }
+}
+
+function getRoom(socket: Socket): Room | undefined {
+    for (const r of rooms.values()) {
+        if (r.players.has(socket.id)) {
+            return r;
+        }
+    }
+
+    return undefined;
+}
+
+// ============================================================
+// SOCKET EVENTS
+// ============================================================
+
+io.on("connection", socket => {
+
+    // --------------------------------------------------------
+    // CREATE ROOM
+    // --------------------------------------------------------
+
+    socket.on(
+        "room:create",
+        ({ name, mode, totalRounds, duration }: any) => {
+
+            const clean = String(name || "")
+                .trim()
+                .slice(0, 20);
+
+            if (!clean) {
+                return error(socket, "Enter a username.");
+            }
+
+            let code = roomCode();
+
+            while (rooms.has(code)) {
+                code = roomCode();
+            }
+
+            const r: Room = {
+                code,
+                hostId: socket.id,
+                players: new Map(),
+                phase: "lobby",
+                mode: mode === "everyone"
+                    ? "everyone"
+                    : "first",
+
+                totalRounds: Math.max(
+                    1,
+                    Math.min(50, Number(totalRounds) || 10)
+                ),
+
+                duration: Math.max(
+                    1,
+                    Math.min(60, Number(duration) || 10)
+                ),
+
+                round: 0,
+                used: new Set(),
+                answers: {}
+            };
+
+            r.players.set(socket.id, {
+                id: socket.id,
+                name: clean,
+                score: 0,
+                connected: true,
+                guessed: false
+            });
+
+            rooms.set(code, r);
+
+            socket.join(code);
+
+            socket.emit("room:joined", {
+                room: publicRoom(r),
+                isHost: true
+            });
+
+            emitRoom(r);
+        }
+    );
+
+    // --------------------------------------------------------
+    // JOIN ROOM
+    // --------------------------------------------------------
+
+    socket.on(
+        "room:join",
+        ({ code, name }: any) => {
+
+            const r = rooms.get(
+                String(code || "").toUpperCase()
+            );
+
+            const clean = String(name || "")
+                .trim()
+                .slice(0, 20);
+
+            if (!r) {
+                return error(socket, "Room not found.");
+            }
+
+            if (!clean) {
+                return error(socket, "Enter a username.");
+            }
+
+            if (
+                r.phase !== "lobby" &&
+                r.phase !== "between"
+            ) {
+                return error(
+                    socket,
+                    "This game is already in progress."
+                );
+            }
+
+            if (r.players.size >= 12) {
+                return error(socket, "Room is full.");
+            }
+
+            r.players.set(socket.id, {
+                id: socket.id,
+                name: clean,
+                score: 0,
+                connected: true,
+                guessed: false
+            });
+
+            socket.join(r.code);
+
+            socket.emit("room:joined", {
+                room: publicRoom(r),
+                isHost: false
+            });
+
+            emitRoom(r);
+        }
+    );
+
+    // --------------------------------------------------------
+    // START GAME
+    // --------------------------------------------------------
+
+    socket.on("game:start", () => {
+        const r = getRoom(socket);
+
+        if (!r || r.hostId !== socket.id) {
+            return error(
+                socket,
+                "Only the host can start the game."
+            );
+        }
+
+        if (r.phase !== "lobby") {
+            return error(
+                socket,
+                "The game has already started."
+            );
+        }
+
+        if (!animeReady) {
+            return error(
+                socket,
+                "Anime data is still loading. Please wait."
+            );
+        }
+
+        if (r.players.size < 1) {
+            return error(
+                socket,
+                "At least one player is required."
+            );
+        }
+
+        void startRound(r);
+    });
+
+    // --------------------------------------------------------
+    // NEXT ROUND
+    // --------------------------------------------------------
+
+    socket.on("round:next", () => {
+        const r = getRoom(socket);
+
+        if (!r || r.hostId !== socket.id) {
+            return error(
+                socket,
+                "Only the host can start the next round."
+            );
+        }
+
+        if (r.phase !== "between") {
+            return error(
+                socket,
+                "The round is not ready to advance."
+            );
+        }
+
+        if (r.round >= r.totalRounds) {
+            r.phase = "finished";
+            emitRoom(r);
+            return;
+        }
+
+        void startRound(r);
+    });
+
+    // --------------------------------------------------------
+    // REPLAY
+    // --------------------------------------------------------
+
+    socket.on("game:replay", () => {
+        const r = getRoom(socket);
+
+        if (!r || r.hostId !== socket.id) {
+            return error(
+                socket,
+                "Only the host can replay."
+            );
+        }
+
+        if (
+            r.phase !== "playing" ||
+            !r.theme
+        ) {
+            return error(
+                socket,
+                "No active round to replay."
+            );
+        }
+
+        io.to(r.code).emit("media:replay", {
+            url: r.theme.url,
+            start: r.theme.start,
+            duration: r.duration
+        });
+    });
+
+    // --------------------------------------------------------
+    // SUBMIT GUESS
+    // --------------------------------------------------------
+
+    socket.on(
+        "guess:submit",
+        ({ guess }: any) => {
+
+            const r = getRoom(socket);
+
+            if (!r || r.phase !== "playing") {
+                return;
+            }
+
+            const p = r.players.get(socket.id);
+
+            if (!p || p.guessed) {
+                return;
+            }
+
+            const value = String(guess || "")
+                .trim()
+                .slice(0, 100);
+
+            if (!value) {
+                return;
+            }
+
+            if (!isCorrectAnswer(value, r.theme!.anime)) {
+                socket.emit("guess:result", {
+                    correct: false,
+                    message: "Not quite — try again!"
+                });
+
+                return;
+            }
+
+            p.guessed = true;
+            p.score += 1;
+
+            socket.emit("guess:result", {
+                correct: true,
+                message: "Correct!"
+            });
+
+            io.to(r.code).emit("player:guessed", {
+                playerId: p.id,
+                playerName: p.name
+            });
+
+            emitRoom(r);
+
+            if (r.mode === "first") {
+                finishRound(r);
+                return;
+            }
+
+            const connected = [
+                ...r.players.values()
+            ].filter(x => x.connected);
+
+            if (
+                connected.length > 0 &&
+                connected.every(x => x.guessed)
+            ) {
+                finishRound(r);
+            }
+        }
+    );
+
+    // --------------------------------------------------------
+    // DISCONNECT
+    // --------------------------------------------------------
+
+    socket.on("disconnect", () => {
+        const r = getRoom(socket);
+
+        if (!r) {
+            return;
+        }
+
+        const p = r.players.get(socket.id);
+
+        if (p) {
+            p.connected = false;
+        }
+
+        if (r.hostId === socket.id) {
+            io.to(r.code).emit("host:disconnected");
+        }
+
+        emitRoom(r);
+
+        setTimeout(() => {
+            const current = r.players.get(socket.id);
+
+            if (
+                current &&
+                !current.connected &&
+                r.phase !== "playing"
+            ) {
+                r.players.delete(socket.id);
+
+                if (r.players.size === 0) {
+                    rooms.delete(r.code);
+                } else {
+                    emitRoom(r);
+                }
+            }
+        }, 60000);
+    });
+
+
+    // --------------------------------------------------------
+    // SKIP ROUND — HOST ONLY
+    // --------------------------------------------------------
+
+    socket.on("round:skip", () => {
+        const r = getRoom(socket);
+
+        if (!r || r.hostId !== socket.id) {
+            return error(
+                socket,
+                "Only the host can skip a round."
+            );
+        }
+
+        if (r.phase !== "playing") {
+            return error(
+                socket,
+                "There is no active round to skip."
+            );
+        }
+
+        finishRound(r);
+    });
+});
+
+// ============================================================
+// HEALTH CHECK
+// ============================================================
+
+app.get("/health", (_req, res) => {
+    res.json({
+        ok: true,
+        rooms: rooms.size,
+        animeReady,
+        cachedAnime: cache.size,
+        franchises: franchiseThemes.size
+    });
+});
+
+// ============================================================
+// START SERVER
+// ============================================================
+
+const PORT = Number(process.env.PORT) || 3001;
+
+http.listen(PORT, () => {
+    console.log(
+        `Anime Blind Test server listening on ${PORT}`
+    );
+
+    void preloadAnime();
+});

@@ -1,0 +1,681 @@
+{
+  "selection": {
+    "strategy": "uniform_anime",
+    "openingStrategy": "random"
+  },
+  "anime": [
+    {
+      "Death Note": {
+        "alternative_names": [],
+        "slugs": [
+          "death_note"
+        ]
+      },
+      "Attack on Titan": {
+        "alternative_names": [
+          "Shingeki no Kyojin",
+          "Attack on Titan Final Season THE FINAL CHAPTERS",
+          "Shingeki no Kyojin: The Final Season - Kanketsu-hen",
+          "Attack on Titan Final Season Part 2",
+          "Shingeki no Kyojin: The Final Season Part 2",
+          "Attack on Titan Part II: Wings of Freedom",
+          "Shingeki no Kyojin Movie 2: Jiyuu no Tsubasa",
+          "Attack on Titan Part I: Crimson Bow and Arrow",
+          "Shingeki no Kyojin Movie 1: Guren no Yumiya",
+          "Attack on Titan Final Season THE FINAL CHAPTERS Special 2",
+          "Shingeki no Kyojin: The Final Season - Kanketsu-hen Kouhen",
+          "Attack on Titan Final Season",
+          "Shingeki no Kyojin: The Final Season",
+          "Attack on Titan Season 3 Part 2",
+          "Shingeki no Kyojin Season 3 Part 2",
+          "Attack on Titan Season 3",
+          "Shingeki no Kyojin Season 3",
+          "Attack on Titan Season 2",
+          "Shingeki no Kyojin Season 2",
+          "Attack on Titan OVA",
+          "Shingeki no Kyojin OVA",
+          "SNK",
+          "AOT"
+        ],
+        "slugs": [
+          "shingeki_no_kyojin",
+          "shingeki_no_kyojin_the_final_season_kanketsu_hen",
+          "shingeki_no_kyojin_the_final_season_part_2",
+          "shingeki_no_kyojin_movie_2_jiyuu_no_tsubasa",
+          "shingeki_no_kyojin_movie_1_guren_no_yumiya",
+          "shingeki_no_kyojin_the_final_season_kanketsuhen_kouhen",
+          "shingeki_no_kyojin_the_final_season",
+          "shingeki_no_kyojin_season_3_part_2",
+          "shingeki_no_kyojin_season_3",
+          "shingeki_no_kyojin_season_2",
+          "shingeki_no_kyojin_ova"
+        ]
+      },
+      "Naruto": {
+        "alternative_names": [
+          "Naruto: Shippuden",
+          "Naruto: Shippuuden",
+          "Boruto: Naruto Next Generations"
+        ],
+        "slugs": [
+          "naruto",
+          "naruto_shippuuden",
+          "boruto_naruto_next_generations",
+          "boruto"
+        ]
+      },
+      "Bleach": {
+        "alternative_names": [],
+        "slugs": [
+          "bleach"
+        ]
+      },
+      "Fullmetal Alchemist": {
+        "alternative_names": [
+          "Fullmetal Alchemist: Brotherhood",
+          "fma"
+        ],
+        "slugs": [
+          "fullmetal_alchemist",
+          "fullmetal_alchemist_brotherhood"
+        ]
+      },
+      "ONE PIECE": {
+        "alternative_names": [],
+        "slugs": [
+          "one_piece"
+        ]
+      },
+      "JUJUTSU KAISEN": {
+        "alternative_names": [
+          "JUJUTSU KAISEN Season 3: The Culling Game Part 1",
+          "Jujutsu Kaisen: Shimetsu Kaiyuu - Zenpen",
+          "JUJUTSU KAISEN Season 2",
+          "Jujutsu Kaisen 2nd Season",
+          "JUJUTSU KAISEN 0",
+          "JJK"
+        ],
+        "slugs": [
+          "jujutsu_kaisen",
+          "jujutsu_kaisen_shimetsu_kaiyuu_zenpen",
+          "jujutsu_kaisen_2nd_season",
+          "jujutsu_kaisen_0"
+        ]
+      },
+      "Demon Slayer: Kimetsu no Yaiba": {
+        "alternative_names": [
+          "Kimetsu no Yaiba",
+          "Demon Slayer: Kimetsu no Yaiba - The Movie: Infinity Castle - Part 1: Akaza Returns",
+          "Kimetsu no Yaiba Movie: Mugen Jou-hen Part 1 - Akaza Sairai",
+          "Demon Slayer: Kimetsu no Yaiba Hashira Training Arc",
+          "Kimetsu no Yaiba: Hashira Geiko-hen",
+          "Demon Slayer: Kimetsu no Yaiba Swordsmith Village Arc",
+          "Kimetsu no Yaiba: Katanakaji no Sato-hen",
+          "Demon Slayer: Kimetsu no Yaiba Entertainment District Arc",
+          "Kimetsu no Yaiba: Yuukaku-hen",
+          "Demon Slayer: Kimetsu no Yaiba Mugen Train Arc",
+          "Kimetsu no Yaiba: Mugen Ressha-hen",
+          "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train",
+          "Kimetsu no Yaiba Movie: Mugen Ressha-hen",
+          "Demon Slayer"
+        ],
+        "slugs": [
+          "kimetsu_no_yaiba",
+          "kimetsu_no_yaiba_movie_mugen_jouhen_part_1_akaza_sairai",
+          "kimetsu_no_yaiba_hashira_geiko_hen",
+          "kimetsu_no_yaiba_katanakaji_no_sato_hen",
+          "kimetsu_no_yaiba_yuukaku_hen",
+          "kimetsu_no_yaiba_mugen_ressha_hen",
+          "kimetsu_no_yaiba_movie_mugen_ressha_hen"
+        ]
+      },
+      "My Hero Academia": {
+        "alternative_names": [
+          "Boku no Hero Academia",
+          "My Hero Academia FINAL SEASON",
+          "Boku no Hero Academia: Final Season",
+          "My Hero Academia Season 5",
+          "Boku no Hero Academia 5th Season",
+          "My Hero Academia Season 3",
+          "Boku no Hero Academia 3rd Season",
+          "My Hero Academia Season 2",
+          "Boku no Hero Academia 2nd Season",
+          "My Hero Academia Season 7",
+          "Boku no Hero Academia 7th Season",
+          "My Hero Academia Season 6",
+          "Boku no Hero Academia 6th Season",
+          "My Hero Academia Season 4",
+          "Boku no Hero Academia 4th Season",
+          "MHA",
+          "Boku No Hero Academia"
+        ],
+        "slugs": [
+          "boku_no_hero_academia",
+          "boku_no_hero_academia_final_season",
+          "boku_no_hero_academia_5th_season",
+          "boku_no_hero_academia_3rd_season",
+          "boku_no_hero_academia_2nd_season",
+          "boku_no_hero_academia_7th_season",
+          "boku_no_hero_academia_6th_season",
+          "boku_no_hero_academia_4th_season"
+        ]
+      },
+      "Hunter x Hunter": {
+        "alternative_names": [
+          "Hunter x Hunter (2011)",
+          "Hunter x Hunter: Greed Island",
+          "Hunter x Hunter: Greed Island Final",
+          "Hunter Hunter",
+          "HunterXHunter"
+        ],
+        "slugs": [
+          "hunter_x_hunter",
+          "hunter_x_hunter_2011",
+          "hunter_x_hunter_greed_island",
+          "hunter_x_hunter_greed_island_final"
+        ]
+      },
+      "Shangri-La Frontier": {
+        "alternative_names": [
+          "Shangri-La Frontier: Kusoge Hunter, Kamige ni Idoman to su",
+          "Shangri-La Frontier Season 2",
+          "Shangri-La Frontier: Kusoge Hunter, Kamige ni Idoman to su 2nd Season",
+          "Shangri La Frontier"
+        ],
+        "slugs": [
+          "shangri_la_frontier_kusoge_hunter_kamige_ni_idoman_to_su",
+          "shangri_la_frontier_kusoge_hunter_kamige_ni_idoman_to_su_2nd_season"
+        ]
+      },
+      "Sword Art Online": {
+        "alternative_names": [
+          "Sword Art Online II",
+          "Sword Art Online: Alicization",
+          "Sword Art Online Alternative: Gun Gale Online II",
+          "SAO"
+        ],
+        "slugs": [
+          "sword_art_online",
+          "sword_art_online_ii",
+          "sword_art_online_alicization",
+          "sword_art_online_alternative_gun_gale_online_ii"
+        ]
+      },
+      "Tokyo Ghoul": {
+        "alternative_names": [
+          "Tokyo Ghoul √A",
+          "Tokyo Ghoul:re",
+          "Tokyo Ghoul:re 2",
+          "Tokyo Ghoul:re 2nd Season"
+        ],
+        "slugs": [
+          "tokyo_ghoul",
+          "tokyo_ghoul_a",
+          "tokyo_ghoulre",
+          "tokyo_ghoulre_2nd_season"
+        ]
+      },
+      "Black Clover": {
+        "alternative_names": [
+          "Black Clover (TV)",
+          "Black Clover Season 2",
+          "Black Clover 2nd Season"
+        ],
+        "slugs": [
+          "black_clover_tv",
+          "black_clover_2nd_season"
+        ]
+      },
+      "Fairy Tail": {
+        "alternative_names": [],
+        "slugs": [
+          "fairy_tail"
+        ]
+      },
+      "Dragon Ball": {
+        "alternative_names": [
+          "Dragon Ball Super",
+          "Dragon Ball Z"
+        ],
+        "slugs": [
+          "dragon_ball",
+          "dragon_ball_super",
+          "dragon_ball_z"
+        ]
+      },
+      "Code Geass: Lelouch of the Rebellion": {
+        "alternative_names": [
+          "Code Geass: Hangyaku no Lelouch",
+          "Code Geass: Lelouch of the Rebellion R2",
+          "Code Geass: Hangyaku no Lelouch R2",
+          "Code Geass"
+        ],
+        "slugs": [
+          "code_geass_hangyaku_no_lelouch",
+          "code_geass_hangyaku_no_lelouch_r2"
+        ]
+      },
+      "Steins;Gate": {
+        "alternative_names": [],
+        "slugs": [
+          "steinsgate",
+          "Steins:Gate",
+          "Steins Gate"
+        ]
+      },
+      "Cowboy Bebop": {
+        "alternative_names": [],
+        "slugs": [
+          "cowboy_bebop"
+        ]
+      },
+      "Neon Genesis Evangelion": {
+        "alternative_names": [
+          "Evangelion"
+        ],
+        "slugs": [
+          "neon_genesis_evangelion"
+        ]
+      },
+      "Mob Psycho 100": {
+        "alternative_names": [
+          "Mob Psycho 100 III",
+          "Mob Psycho 100 II"
+        ],
+        "slugs": [
+          "mob_psycho_100",
+          "mob_psycho_100_iii",
+          "mob_psycho_100_ii"
+        ]
+      },
+      "One-Punch Man": {
+        "alternative_names": [
+          "One Punch Man",
+          "One-Punch Man Season 2",
+          "One Punch Man 2nd Season",
+          "One-Punch Man Season 3",
+          "One Punch Man 3",
+          "OPM"
+        ],
+        "slugs": [
+          "one_punch_man",
+          "one_punch_man_2nd_season",
+          "one_punch_man_3"
+        ]
+      },
+      "HAIKYU!!": {
+        "alternative_names": [
+          "Haikyuu!!",
+          "HAIKYU!! 3rd Season",
+          "Haikyuu!!: Karasuno Koukou VS Shiratorizawa Gakuen Koukou",
+          "HAIKYU!! 2nd Season",
+          "Haikyuu!! Second Season",
+          "Haiykyuu"
+        ],
+        "slugs": [
+          "haikyuu",
+          "haikyuu_karasuno_koukou_vs_shiratorizawa_gakuen_koukou",
+          "haikyuu_second_season"
+        ]
+      },
+      "BLUELOCK": {
+        "alternative_names": [
+          "Blue Lock"
+        ],
+        "slugs": [
+          "blue_lock"
+        ]
+      },
+      "Chainsaw Man": {
+        "alternative_names": [
+          "Chainsaw Man – The Movie: Reze Arc",
+          "Chainsaw Man: Reze-hen"
+        ],
+        "slugs": [
+          "chainsaw_man",
+          "chainsaw_man_rezehen"
+        ]
+      },
+      "SPY x FAMILY": {
+        "alternative_names": [
+          "SPY x FAMILY Season 3",
+          "SPY x FAMILY Season 2",
+          "SpyXFamily"
+        ],
+        "slugs": [
+          "spy_x_family",
+          "spy_x_family_season_3",
+          "spy_x_family_season_2"
+        ]
+      },
+      "Vinland Saga": {
+        "alternative_names": [
+          "Vinland Saga Season 2"
+        ],
+        "slugs": [
+          "vinland_saga",
+          "vinland_saga_season_2"
+        ]
+      },
+      "Your lie in April": {
+        "alternative_names": [
+          "Shigatsu wa Kimi no Uso"
+        ],
+        "slugs": [
+          "shigatsu_wa_kimi_no_uso"
+        ]
+      },
+      "Frieren: Beyond Journey’s End": {
+        "alternative_names": [
+          "Sousou no Frieren",
+          "Frieren: Beyond Journey’s End Season 2",
+          "Sousou no Frieren 2nd Season",
+          "Frieren"
+        ],
+        "slugs": [
+          "sousou_no_frieren",
+          "sousou_no_frieren_2nd_season"
+        ]
+      },
+      "Oshi No Ko": {
+        "alternative_names": [
+          "[Oshi no Ko]",
+          "【OSHI NO KO】Season 3",
+          "[Oshi no Ko] 3rd Season",
+          "Oshi no Ko Season 2",
+          "[Oshi no Ko] 2nd Season"
+        ],
+        "slugs": [
+          "oshi_no_ko",
+          "oshi_no_ko_3rd_season",
+          "oshi_no_ko_2nd_season"
+        ]
+      },
+      "Re:ZERO -Starting Life in Another World-": {
+        "alternative_names": [
+          "Re:Zero kara Hajimeru Isekai Seikatsu",
+          "Re:ZERO -Starting Life in Another World- Season 2 Part 2",
+          "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season Part 2",
+          "Re:ZERO -Starting Life in Another World- Season 4",
+          "Re:Zero kara Hajimeru Isekai Seikatsu 4th Season",
+          "Re:ZERO -Starting Life in Another World- Season 3",
+          "Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season",
+          "Re:ZERO -Starting Life in Another World- Season 2",
+          "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season",
+          "Re:Zero",
+          "ReZero",
+          "Re Zero"
+        ],
+        "slugs": [
+          "rezero_kara_hajimeru_isekai_seikatsu",
+          "rezero_kara_hajimeru_isekai_seikatsu_2nd_season_part_2",
+          "rezero_kara_hajimeru_isekai_seikatsu_4th_season",
+          "rezero_kara_hajimeru_isekai_seikatsu_3rd_season",
+          "rezero_kara_hajimeru_isekai_seikatsu_2nd_season"
+        ]
+      },
+      "KONOSUBA -God's blessing on this wonderful world!": {
+        "alternative_names": [
+          "Kono Subarashii Sekai ni Shukufuku wo!",
+          "KONOSUBA -God's blessing on this wonderful world! 2",
+          "Kono Subarashii Sekai ni Shukufuku wo! 2",
+          "KONOSUBA -God's Blessing on This Wonderful World! 3",
+          "Kono Subarashii Sekai ni Shukufuku wo! 3",
+          "Konosuba"
+        ],
+        "slugs": [
+          "kono_subarashii_sekai_ni_shukufuku_wo",
+          "kono_subarashii_sekai_ni_shukufuku_wo_2",
+          "kono_subarashii_sekai_ni_shukufuku_wo_3"
+        ]
+      },
+      "BOCCHI THE ROCK!": {
+        "alternative_names": [],
+        "slugs": [
+          "bocchi_the_rock"
+        ]
+      },
+      "Dr. STONE": {
+        "alternative_names": [
+          "Dr. STONE: STONE WARS",
+          "Dr. STONE SCIENCE FUTURE",
+          "Dr. Stone: Science Future",
+          "Dr. STONE New World",
+          "Dr. Stone: New World",
+          "Dr. STONE SCIENCE FUTURE Cour 3",
+          "Dr. STONE: SCIENCE FUTURE Part 3",
+          "Dr. STONE SCIENCE FUTURE Cour 2",
+          "Dr. Stone: Science Future Part 2",
+          "Dr. STONE New World Part 2",
+          "Dr. Stone: New World Part 2",
+          "Dr Stone"
+        ],
+        "slugs": [
+          "dr_stone",
+          "dr_stone_stone_wars",
+          "dr_stone_science_future",
+          "dr_stone_new_world",
+          "dr_stone_science_future_part_3",
+          "dr_stone_science_future_part_2",
+          "dr_stone_new_world_part_2"
+        ]
+      },
+      "The Promised Neverland": {
+        "alternative_names": [
+          "Yakusoku no Neverland",
+          "The Promised Neverland Season 2",
+          "Yakusoku no Neverland 2nd Season"
+        ],
+        "slugs": [
+          "yakusoku_no_neverland",
+          "yakusoku_no_neverland_2nd_season"
+        ]
+      },
+      "Assassination Classroom": {
+        "alternative_names": [
+          "Ansatsu Kyoushitsu (TV)",
+          "Assassination Classroom 2",
+          "Ansatsu Kyoushitsu (TV) 2nd Season"
+        ],
+        "slugs": [
+          "ansatsu_kyoushitsu_tv",
+          "ansatsu_kyoushitsu_tv_2nd_season"
+        ]
+      },
+      "Fire Force": {
+        "alternative_names": [
+          "Enen no Shouboutai",
+          "Fire Force Season 3 Part 2",
+          "Enen no Shouboutai: San no Shou Part 2",
+          "Fire Force Season 3",
+          "Enen no Shouboutai: San no Shou",
+          "Fire Force Season 2",
+          "Enen no Shouboutai: Ni no Shou"
+        ],
+        "slugs": [
+          "enen_no_shouboutai",
+          "enen_no_shouboutai_san_no_shou_part_2",
+          "enen_no_shouboutai_san_no_shou",
+          "enen_no_shouboutai_ni_no_shou"
+        ]
+      },
+      "Soul Eater": {
+        "alternative_names": [],
+        "slugs": [
+          "soul_eater"
+        ]
+      },
+      "Parasyte -the maxim-": {
+        "alternative_names": [
+          "Kiseijuu: Sei no Kakuritsu",
+          "Parasyte"
+        ],
+        "slugs": [
+          "kiseijuu_sei_no_kakuritsu"
+        ]
+      },
+      "Made in Abyss": {
+        "alternative_names": [],
+        "slugs": [
+          "made_in_abyss"
+        ]
+      },
+      "JoJo's Bizarre Adventure (TV)": {
+        "alternative_names": [
+          "JoJo no Kimyou na Bouken",
+          "STEEL BALL RUN JoJo's Bizarre Adventure",
+          "JoJo no Kimyou na Bouken Part 7: Steel Ball Run",
+          "STEEL BALL RUN JoJo's Bizarre Adventure 2nd - 3rd STAGE",
+          "JoJo no Kimyou na Bouken Part 7: Steel Ball Run - 2nd & 3rd STAGE",
+          "JoJo's Bizarre Adventure: STONE OCEAN",
+          "JoJo no Kimyou na Bouken Part 6: Stone Ocean",
+          "JoJo's Bizarre Adventure: Golden Wind",
+          "JoJo no Kimyou na Bouken Part 5: Ougon no Kaze",
+          "JoJo's Bizarre Adventure: Diamond is Unbreakable",
+          "JoJo no Kimyou na Bouken Part 4: Diamond wa Kudakenai",
+          "JoJo's Bizarre Adventure: Stardust Crusaders - Battle in Egypt",
+          "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders 2nd Season",
+          "JoJo's Bizarre Adventure: Stardust Crusaders",
+          "JoJo no Kimyou na Bouken Part 3: Stardust Crusaders",
+          "JoJo",
+          "Jojo Bizarre Adventure"
+        ],
+        "slugs": [
+          "jojo_no_kimyou_na_bouken",
+          "jojo_no_kimyou_na_bouken_part_7_steel_ball_run",
+          "jojo_no_kimyou_na_bouken_part_7_steel_ball_run_2nd_3rd_stage",
+          "jo_jo_no_kimyou_na_bouken_part_6_stone_ocean",
+          "jojo_no_kimyou_na_bouken_part_5_ougon_no_kaze",
+          "jojo_no_kimyou_na_bouken_part_4_diamond_wa_kudakenai",
+          "jojo_no_kimyou_na_bouken_part_3_stardust_crusaders_2nd_season",
+          "jojo_no_kimyou_na_bouken_part_3_stardust_crusaders"
+        ]
+      },
+      "InuYasha": {
+        "alternative_names": [],
+        "slugs": [
+          "inuyasha"
+        ]
+      },
+      "Classroom of the Elite": {
+        "alternative_names": [
+          "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e",
+          "Classroom of the Elite Season 2",
+          "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season"
+        ],
+        "slugs": [
+          "youkoso_jitsuryoku_shijou_shugi_no_kyoushitsu_e",
+          "youkoso_jitsuryoku_shijou_shugi_no_kyoushitsu_e_2nd_season"
+        ]
+      },
+      "The Legendary Hero is Dead!": {
+        "alternative_names": [
+          "Yuusha ga Shinda!",
+          "The Legendary Hero Is Dead"
+        ],
+        "slugs": [
+          "yuusha_ga_shinda"
+        ]
+      },
+      "Overlord": {
+        "alternative_names": [
+          "Overlord IV",
+          "Overlord III",
+          "Overlord II"
+        ],
+        "slugs": [
+          "overlord",
+          "overlord_iv",
+          "overlord_iii",
+          "overlord_ii"
+        ]
+      },
+      "Elfen Lied": {
+        "alternative_names": [],
+        "slugs": [
+          "elfen_lied"
+        ]
+      },
+      "GOBLIN SLAYER": {
+        "alternative_names": [
+          "GOBLIN SLAYER II"
+        ],
+        "slugs": [
+          "goblin_slayer",
+          "goblin_slayer_ii"
+        ]
+      },
+      "Mushoku Tensei: Jobless Reincarnation": {
+        "alternative_names": [
+          "Mushoku Tensei: Isekai Ittara Honki Dasu",
+          "Mushoku Tensei: Jobless Reincarnation Season 2",
+          "Mushoku Tensei II: Isekai Ittara Honki Dasu",
+          "Mushoku Tensei: Jobless Reincarnation Season 3",
+          "Mushoku Tensei III: Isekai Ittara Honki Dasu",
+          "Mushoku Tensei"
+        ],
+        "slugs": [
+          "mushoku_tensei_isekai_ittara_honki_dasu",
+          "mushoku_tensei_ii_isekai_ittara_honki_dasu",
+          "mushoku_tensei_iii_isekai_ittara_honki_dasu"
+        ]
+      },
+      "Nyaruko: Crawling with Love!": {
+        "alternative_names": [
+          "Haiyore! Nyaruko-san",
+          "Nyaruko-san: Another Crawling Chaos F",
+          "Haiyore! Nyaruko-san F",
+          "Nyaruko-san: Another Crawling Chaos W",
+          "Haiyore! Nyaruko-san W",
+          "Haiyore Nyaruko-san",
+          "Haiyore Nyaruko san"
+        ],
+        "slugs": [
+          "haiyore_nyaruko_san",
+          "haiyore_nyaruko_san_f",
+          "haiyore_nyaruko_san_w"
+        ]
+      },
+      "MASHLE: MAGIC AND MUSCLES": {
+        "alternative_names": [
+          "Mashle",
+          "MASHLE: MAGIC AND MUSCLES Season 2",
+          "Mashle 2nd Season"
+        ],
+        "slugs": [
+          "mashle",
+          "mashle_2nd_season"
+        ]
+      },
+      "Noragami": {
+        "alternative_names": [
+          "Noragami Aragoto"
+        ],
+        "slugs": [
+          "noragami",
+          "noragami_aragoto"
+        ]
+      },
+      "Welcome to Demon School! Iruma-kun": {
+        "alternative_names": [
+          "Mairimashita! Iruma-kun",
+          "Welcome to Demon School! Iruma-kun Season 2",
+          "Mairimashita! Iruma-kun 2nd Season",
+          "Welcome to Demon School! Iruma-kun Season 4",
+          "Mairimashita! Iruma-kun 4",
+          "Welcome to Demon School! Iruma-kun Season 3",
+          "Mairimashita! Iruma-kun 3rd Season",
+          "Iruma Kun",
+          "Iruma-Kun",
+          "Iruma"
+        ],
+        "slugs": [
+          "mairimashita_iruma_kun",
+          "mairimashita_iruma_kun_2nd_season",
+          "mairimashita_irumakun_4",
+          "mairimashita_iruma_kun_3rd_season"
+        ]
+      }
+    }
+  ]
+}
