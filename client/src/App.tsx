@@ -194,7 +194,8 @@ export default function App(){
         });
     };
     const join=()=>{if(!name.trim())return setNotice("Choose a username first.");socketRef.current?.emit("room:join",{name,code});};
-    const submit=(e:React.FormEvent)=>{e.preventDefault();socketRef.current?.emit("guess:submit",{guess});};
+    const submit=(e:React.FormEvent)=>{e.preventDefault();socketRef.current?.emit("guess:submit",{guess});setSuggestions([]);
+setActiveSuggestion(-1);};
     const leave=()=>{window.location.reload();};
     const me=room?.players.find(p=>p.id===socketRef.current?.id);
     const sorted=[...(room?.players||[])].sort((a,b)=>b.score-a.score);
