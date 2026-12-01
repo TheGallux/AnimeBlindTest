@@ -10,6 +10,8 @@ export default function App(){
     const [guess,setGuess]=useState(""),[notice,setNotice]=useState(""),[answer,setAnswer]=useState(""),[openingTitle,setOpeningTitle]=useState(""),[mediaUrl,setMediaUrl]=useState("");
     const [reflectionTime, setReflectionTime] = useState(30);
     const [timeLeft,setTimeLeft]=useState(30),[clipDuration,setClipDuration]=useState(10);
+    const [suggestions, setSuggestions] = useState<string[]>([]);
+    const [activeSuggestion, setActiveSuggestion] = useState(-1);
 
     const playGuessSound = (correct: boolean) => {
         const ctx = soundContextRef.current;
@@ -60,8 +62,73 @@ export default function App(){
         };
     }, []);
 
+    useEffect(() => {
+        if (guess.trim().length < 3) {
+            setSuggestions([]);
+            setActiveSuggestion(-1);
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            socketRef.current?.emit("autocomplete:search", {
+                query: guess
+            });
+        }, 200);
+
+        return () => clearTimeout(timer);
+    }, [guess]);
+
+    const selectSuggestion = (value: string) => {
+        setGuess(value);
+        setSuggestions([]);
+        setActiveSuggestion(-1);
+    };
+
+    const handleGuessKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>
+) => {
+    if (e.key === "ArrowDown" && suggestions.length > 0) {
+        e.preventDefault();
+
+        setActiveSuggestion(current =>
+            current >= suggestions.length - 1
+                ? 0
+                : current + 1
+        );
+    }
+
+    if (e.key === "ArrowUp" && suggestions.length > 0) {
+        e.preventDefault();
+
+        setActiveSuggestion(current =>
+            current <= 0
+                ? suggestions.length - 1
+                : current - 1
+        );
+    }
+
+    if (
+        e.key === "Enter" &&
+        activeSuggestion >= 0 &&
+        suggestions[activeSuggestion]
+    ) {
+        e.preventDefault();
+        selectSuggestion(suggestions[activeSuggestion]);
+    }
+
+    if (e.key === "Escape") {
+        setSuggestions([]);
+        setActiveSuggestion(-1);
+    }
+};
+
     useEffect(()=>{
         const s=io();
+
+        s.on("autocomplete:results", (results: string[]) => {
+            setSuggestions(results);
+            setActiveSuggestion(-1);
+        });
 
         s.on("guess:activity", ({ correct }: { correct: boolean }) => {
             playGuessSound(correct);
@@ -91,6 +158,10 @@ export default function App(){
             }
         });
         s.on("round:ended",({answer:a,themeTitle,final}:any)=>{
+            setGuess("");
+            setSuggestions([]);
+
+            setActiveSuggestion(-1);
             setAnswer(a);
             setOpeningTitle(themeTitle||"");
             setNotice(final?"Game finished!":"Round finished — waiting for the host.");
@@ -197,7 +268,54 @@ export default function App(){
                         </button>
                     </div>
                 )}
-                {room.phase==="playing"&&<form className="guessform" onSubmit={submit}><input value={guess} onChange={e=>setGuess(e.target.value)} placeholder="Type the anime name..." disabled={!!me?.guessed}/><button className="primary" disabled={!!me?.guessed||!guess.trim()}>Guess</button></form>}
+                {room.phase === "playing" && (
+    <form className="guessform" onSubmit={submit}>
+        <div className="autocomplete">
+            <input
+                type="text"
+                value={guess}
+                onChange={e => setGuess(e.target.value)}
+                onKeyDown={handleGuessKeyDown}
+                placeholder="Type the anime name..."
+                autoComplete="off"
+                disabled={!!me?.guessed}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={suggestions.length > 0}
+            />
+
+            {suggestions.length > 0 && !me?.guessed && (
+                <div className="autocomplete-dropdown" role="listbox">
+                    {suggestions.map((suggestion, index) => (
+                        <button
+                            key={suggestion}
+                            type="button"
+                            className={
+                                index === activeSuggestion
+                                    ? "autocomplete-option active"
+                                    : "autocomplete-option"
+                            }
+                            role="option"
+                            aria-selected={index === activeSuggestion}
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => selectSuggestion(suggestion)}
+                        >
+                            {suggestion}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+
+        <button
+            className="primary"
+            type="submit"
+            disabled={!!me?.guessed || !guess.trim()}
+        >
+            Guess
+        </button>
+    </form>
+)}
                 {me?.guessed&&room.phase==="playing"&&<div className="success">✓ Correct — you've scored this round!</div>}
                 {answer&&(
                     <div className="answer">

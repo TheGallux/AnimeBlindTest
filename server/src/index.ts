@@ -272,6 +272,85 @@ function normalizeAnswer(value: string): string {
         .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
+function levenshteinDistance(a: string, b: string): number {
+    const matrix = Array.from(
+        { length: a.length + 1 },
+        () => new Array(b.length + 1).fill(0)
+    );
+
+    for (let i = 0; i <= a.length; i++) {
+        matrix[i][0] = i;
+    }
+
+    for (let j = 0; j <= b.length; j++) {
+        matrix[0][j] = j;
+    }
+
+    for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+
+            matrix[i][j] = Math.min(
+                matrix[i - 1][j] + 1,
+                matrix[i][j - 1] + 1,
+                matrix[i - 1][j - 1] + cost
+            );
+        }
+    }
+
+    return matrix[a.length][b.length];
+}
+
+function getAnimeSuggestions(input: string): string[] {
+    const query = normalizeAnswer(input);
+
+    if (query.length < 3) {
+        return [];
+    }
+
+    const results = Object.entries(animeConfig).map(
+        ([franchise, entry]) => {
+            const names = [
+                franchise,
+                ...entry.alternative_names
+            ];
+
+            let bestScore = Infinity;
+
+            for (const name of names) {
+                const normalized = normalizeAnswer(name);
+
+                if (!normalized) continue;
+
+                let score: number;
+
+                if (normalized.startsWith(query)) {
+                    // Exact beginning of a name gets priority.
+                    score = 0;
+                } else if (normalized.includes(query)) {
+                    // Matching part of a name comes next.
+                    score = 1;
+                } else {
+                    score = levenshteinDistance(query, normalized);
+                }
+
+                bestScore = Math.min(bestScore, score);
+            }
+
+            return {
+                franchise,
+                score: bestScore
+            };
+        }
+    );
+
+    return results
+        .filter(result => Number.isFinite(result.score))
+        .sort((a, b) => a.score - b.score)
+        .slice(0, 5)
+        .map(result => result.franchise);
+}
+
 function isCorrectAnswer(
     guess: string,
     franchise: string
@@ -1215,6 +1294,23 @@ io.on("connection", socket => {
 
         io.to(r.code).emit("game:restarted");
         emitRoom(r);
+    });
+
+    // --------------------------------------------------------
+    // AUTOCOMPLETE
+    // --------------------------------------------------------
+
+    socket.on("autocomplete:search", ({ query }: { query: string }) => {
+        const value = String(query || "").trim();
+
+        if (value.length < 3) {
+            socket.emit("autocomplete:results", []);
+            return;
+        }
+
+        const suggestions = getAnimeSuggestions(value);
+
+        socket.emit("autocomplete:results", suggestions);
     });
 });
 
