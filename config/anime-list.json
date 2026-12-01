@@ -675,6 +675,793 @@
           "mairimashita_irumakun_4",
           "mairimashita_iruma_kun_3rd_season"
         ]
+      },
+      "Akame ga Kill!": {
+        "alternative_names": [],
+        "slugs": [
+          "akame_ga_kill"
+        ]
+      },
+      "The Future Diary": {
+        "alternative_names": [
+          "Mirai Nikki",
+          "The Future Diary: Redial",
+          "Mirai Nikki Redial"
+        ],
+        "slugs": [
+          "mirai_nikki",
+          "mirai_nikki_redial"
+        ]
+      },
+      "The Seven Deadly Sins": {
+        "alternative_names": [
+          "Nanatsu no Taizai",
+          "The Seven Deadly Sins: Signs of A Holy War",
+          "Nanatsu no Taizai: Seisen no Shirushi",
+          "The Seven Deadly Sins: Imperial Wrath of the Gods",
+          "Nanatsu no Taizai: Kamigami no Gekirin",
+          "The Seven Deadly Sins: Revival of the Commandments",
+          "Nanatsu no Taizai: Imashime no Fukkatsu",
+          "The Seven Deadly Sins: Dragon's Judgement",
+          "Nanatsu no Taizai: Funnu no Shinpan"
+        ],
+        "slugs": [
+          "nanatsu_no_taizai",
+          "nanatsu_no_taizai_seisen_no_shirushi",
+          "nanatsu_no_taizai_kamigami_no_gekirin",
+          "nanatsu_no_taizai_imashime_no_fukkatsu",
+          "nanatsu_no_taizai_funnu_no_shinpan"
+        ]
+      },
+      "Call of the Night": {
+        "alternative_names": [
+          "Yofukashi no Uta",
+          "Call of the Night Season 2",
+          "Yofukashi no Uta Season 2"
+        ],
+        "slugs": [
+          "yofukashi_no_uta",
+          "yofukashi_no_uta_season_2"
+        ]
+      },
+      "Kaguya-sama: Love is War": {
+        "alternative_names": [
+          "Kaguya-sama wa Kokurasetai: Tensai-tachi no Renai Zunousen",
+          "Kaguya-sama: Love is War -Ultra Romantic-",
+          "Kaguya-sama wa Kokurasetai: Ultra Romantic",
+          "Kaguya-sama: Love is War?",
+          "Kaguya-sama wa Kokurasetai?: Tensai-tachi no Renai Zunousen",
+          "Love Is Indivisible by Twins",
+          "Koi wa Futago de Warikirenai",
+          "Kaguya-sama",
+          "Love Is War"
+        ],
+        "slugs": [
+          "kaguya_sama_wa_kokurasetai_tensai_tachi_no_renai_zunousen",
+          "kaguya_sama_wa_kokurasetai_ultra_romantic",
+          "kaguya_sama_wa_kokurasetai_tensai_tachi_no_renai_zunousen_2020",
+          "koi_wa_futago_de_warikirenai"
+        ]
+      },
+      "Record of Ragnarok": {
+        "alternative_names": [
+          "Shuumatsu no Walkure",
+          "Record of Ragnarok III",
+          "Shuumatsu no Valkyrie III",
+          "Record of Ragnarok II",
+          "Shuumatsu no Walkure II",
+          "Valkyrie Apocalypse"
+        ],
+        "slugs": [
+          "shuumatsu_no_walkure",
+          "shuumatsu_no_valkyrie_iii",
+          "shuumatsu_no_walkure_ii"
+        ]
+      },
+      "DARLING in the FRANXX": {
+        "alternative_names": [],
+        "slugs": [
+          "darling_in_the_franxx"
+        ]
+      },
+      "Cyberpunk: Edgerunners": {
+        "alternative_names": [
+          "Cyberpunk: Edgerunners 2",
+          "Cyberpunk",
+          "Edgerunners"
+        ],
+        "slugs": [
+          "cyberpunk_edgerunners",
+          "cyberpunk_edgerunners_2"
+        ]
+      },
+      "86 EIGHTY-SIX": {
+        "alternative_names": [
+          "86",
+          "86 EIGHTY-SIX Part 2",
+          "86 2nd Season",
+          "Eighty Six"
+        ],
+        "slugs": [
+          "86",
+          "86_2nd_season"
+        ]
+      },
+      "Food Wars!": {
+        "alternative_names": [
+          "Shokugeki no Souma: Food Wars",
+          "Food Wars! The Second Plate",
+          "Shokugeki no Souma: Ni no Sara",
+          "Food Wars! The Fourth Plate",
+          "Shokugeki no Souma: Shin no Sara",
+          "Food Wars! The Third Plate",
+          "Shokugeki no Souma: San no Sara",
+          "Food Wars! The Fifth Plate",
+          "Shokugeki no Souma: Gou no Sara",
+          "Food Wars"
+        ],
+        "slugs": [
+          "shokugeki_no_souma_food_wars",
+          "shokugeki_no_souma_ni_no_sara",
+          "shokugeki_no_souma_shin_no_sara",
+          "shokugeki_no_souma_san_no_sara",
+          "shokugeki_no_souma_gou_no_sara"
+        ]
+      },
+      "Terra Formars": {
+        "alternative_names": [
+          "Terra Formars: Revenge",
+          "Terra Formars Revenge",
+          "TerraForMars"
+        ],
+        "slugs": [
+          "terra_formars",
+          "terra_formars_revenge"
+        ]
+      },
+      "No Game, No Life": {
+        "alternative_names": [
+          "No Game No Life"
+        ],
+        "slugs": [
+          "no_game_no_life"
+        ]
+      },
+      "Hell’s Paradise": {
+        "alternative_names": [
+          "Jigokuraku",
+          "Hell’s Paradise Season 2",
+          "Jigokuraku 2nd Season",
+          "Hell Paradise"
+        ],
+        "slugs": [
+          "jigokuraku",
+          "jigokuraku_2nd_season"
+        ]
+      },
+      "Kuroko's Basketball": {
+        "alternative_names": [
+          "Kuroko no Basket",
+          "Kuroko's Basketball 2",
+          "Kuroko no Basket 2nd Season",
+          "Kuroko's Basketball 3",
+          "Kuroko no Basket 3rd Season"
+        ],
+        "slugs": [
+          "kuroko_no_basket",
+          "kuroko_no_basket_2nd_season",
+          "kuroko_no_basket_3rd_season"
+        ]
+      },
+      "Rent-a-Girlfriend": {
+        "alternative_names": [
+          "Kanojo, Okarishimasu",
+          "Rent-a-Girlfriend Season 5",
+          "Kanojo, Okarishimasu 5th Season",
+          "Rent-a-Girlfriend Season 4",
+          "Kanojo, Okarishimasu 4th Season",
+          "Rent-a-Girlfriend Season 3",
+          "Kanojo, Okarishimasu 3rd Season",
+          "Rent-a-Girlfriend Season 2",
+          "Kanojo, Okarishimasu 2nd Season",
+          "Rent a Girlfriend"
+        ],
+        "slugs": [
+          "kanojo_okarishimasu",
+          "kanojo_okarishimasu_5th_season",
+          "kanojo_okarishimasu_4th_season",
+          "kanojo_okarishimasu_3rd_season",
+          "kanojo_okarishimasu_2nd_season"
+        ]
+      },
+      "DON'T TOY WITH ME, MISS NAGATORO": {
+        "alternative_names": [
+          "Ijiranaide, Nagatoro-san",
+          "DON'T TOY WITH ME, MISS NAGATORO 2nd Attack",
+          "Ijiranaide, Nagatoro-san 2nd Attack",
+          "Nagatoro"
+        ],
+        "slugs": [
+          "ijiranaide_nagatoro_san",
+          "ijiranaide_nagatoro_san_2nd_attack"
+        ]
+      },
+      "The Rising of the Shield Hero": {
+        "alternative_names": [
+          "Tate no Yuusha no Nariagari",
+          "The Rising of the Shield Hero Season 2",
+          "Tate no Yuusha no Nariagari Season 2",
+          "The Rising of the Shield Hero Season 3",
+          "Tate no Yuusha no Nariagari Season 3",
+          "The Rising of the Shield Hero Season 4",
+          "Tate no Yuusha no Nariagari Season 4"
+        ],
+        "slugs": [
+          "tate_no_yuusha_no_nariagari",
+          "tate_no_yuusha_no_nariagari_season_2",
+          "tate_no_yuusha_no_nariagari_season_3",
+          "tate_no_yuusha_no_nariagari_season_4"
+        ]
+      },
+      "TONIKAWA: Over The Moon For You": {
+        "alternative_names": [
+          "Tonikaku Kawaii",
+          "TONIKAWA: Over The Moon For You ~SNS~",
+          "Tonikaku Kawaii: SNS",
+          "TONIKAWA: Over The Moon For You ~High School Days~",
+          "Tonikaku Kawaii: Joshikou-hen",
+          "TONIKAWA: Over The Moon For You ~Uniform~",
+          "Tonikaku Kawaii: Seifuku",
+          "TONIKAWA: Over The Moon For You Season 2",
+          "Tonikaku Kawaii 2nd Season"
+        ],
+        "slugs": [
+          "tonikaku_kawaii",
+          "tonikaku_kawaii_sns",
+          "tonikaku_kawaii_joshikou_hen",
+          "tonikaku_kawaii_seifuku",
+          "tonikaku_kawaii_2nd_season"
+        ]
+      },
+      "DAN DA DAN": {
+        "alternative_names": [
+          "Dandadan",
+          "DAN DA DAN Season 2",
+          "Dandadan 2nd Season"
+        ],
+        "slugs": [
+          "dandadan",
+          "dandadan_2nd_season"
+        ]
+      },
+      "Bungo Stray Dogs": {
+        "alternative_names": [
+          "Bungou Stray Dogs",
+          "Bungo Stray Dogs 5",
+          "Bungou Stray Dogs 5th Season",
+          "Bungo Stray Dogs 4",
+          "Bungou Stray Dogs 4th Season",
+          "Bungo Stray Dogs 3",
+          "Bungou Stray Dogs 3rd Season",
+          "Bungo Stray Dogs 2",
+          "Bungou Stray Dogs 2nd Season"
+        ],
+        "slugs": [
+          "bungou_stray_dogs",
+          "bungou_stray_dogs_5th_season",
+          "bungou_stray_dogs_4th_season",
+          "bungou_stray_dogs_3rd_season",
+          "bungou_stray_dogs_2nd_season"
+        ]
+      },
+      "Kill la Kill": {
+        "alternative_names": [],
+        "slugs": [
+          "kill_la_kill"
+        ]
+      },
+      "The Eminence in Shadow": {
+        "alternative_names": [
+          "Kage no Jitsuryokusha ni Naritakute!",
+          "The Eminence in Shadow Season 2",
+          "Kage no Jitsuryokusha ni Naritakute! 2nd Season"
+        ],
+        "slugs": [
+          "kage_no_jitsuryokusha_ni_naritakute",
+          "kage_no_jitsuryokusha_ni_naritakute_2nd_season"
+        ]
+      },
+      "ERASED": {
+        "alternative_names": [
+          "Boku dake ga Inai Machi"
+        ],
+        "slugs": [
+          "boku_dake_ga_inai_machi"
+        ]
+      },
+      "The Quintessential Quintuplets": {
+        "alternative_names": [
+          "Gotoubun no Hanayome",
+          "The Quintessential Quintuplets 2",
+          "Gotoubun no Hanayome ∬"
+        ],
+        "slugs": [
+          "gotoubun_no_hanayome",
+          "gotoubun_no_hanayome_2021"
+        ]
+      },
+      "Komi Can’t Communicate": {
+        "alternative_names": [
+          "Komi-san wa, Comyushou desu.",
+          "Komi Can't Communicate Part 2",
+          "Komi-san wa, Comyushou desu. 2nd Season"
+        ],
+        "slugs": [
+          "komi_san_wa_comyushou_desu",
+          "komi_san_wa_comyushou_desu_2nd_season"
+        ]
+      },
+      "Hajime no Ippo: The Fighting!": {
+        "alternative_names": [
+          "Hajime no Ippo",
+          "Fighting Spirit: New Challenger",
+          "Hajime no Ippo: New Challenger",
+          "Fighting Spirit: Rising",
+          "Hajime no Ippo: Rising"
+        ],
+        "slugs": [
+          "hajime_no_ippo",
+          "hajime_no_ippo_new_challenger",
+          "hajime_no_ippo_rising"
+        ]
+      },
+      "Yuri!!! on ICE": {
+        "alternative_names": [
+          "Yuri on Ice"
+        ],
+        "slugs": [
+          "yuri_on_ice"
+        ]
+      },
+      "Free! -Iwatobi Swim Club-": {
+        "alternative_names": [
+          "Free!",
+          "Free"
+        ],
+        "slugs": [
+          "free"
+        ]
+      },
+      "That Time I Got Reincarnated as a Slime": {
+        "alternative_names": [
+          "Tensei shitara Slime Datta Ken",
+          "That Time I Got Reincarnated as a Slime Season 4",
+          "Tensei shitara Slime Datta Ken 4th Season",
+          "That Time I Got Reincarnated as a Slime Season 3",
+          "Tensei shitara Slime Datta Ken 3rd Season",
+          "That Time I Got Reincarnated as a Slime Season 2 Part 2",
+          "Tensei shitara Slime Datta Ken 2nd Season Part 2",
+          "That Time I Got Reincarnated as a Slime Season 2",
+          "Tensei shitara Slime Datta Ken 2nd Season",
+          "Slime datta Ken"
+        ],
+        "slugs": [
+          "tensei_shitara_slime_datta_ken",
+          "tensei_shitara_slime_datta_ken_4th_season",
+          "tensei_shitara_slime_datta_ken_3rd_season",
+          "tensei_shitara_slime_datta_ken_2nd_season_part_2",
+          "tensei_shitara_slime_datta_ken_2nd_season"
+        ]
+      },
+      "Saga of Tanya the Evil": {
+        "alternative_names": [
+          "Youjo Senki",
+          "Saga of Tanya the Evil Season 2",
+          "Youjo Senki II",
+          "Tanya the Evil"
+        ],
+        "slugs": [
+          "youjo_senki",
+          "youjo_senki_ii"
+        ]
+      },
+      "The Apothecary Diaries": {
+        "alternative_names": [
+          "Kusuriya no Hitorigoto",
+          "The Apothecary Diaries Season 3",
+          "Kusuriya no Hitorigoto 3rd Season",
+          "The Apothecary Diaries Season 2",
+          "Kusuriya no Hitorigoto 2nd Season"
+        ],
+        "slugs": [
+          "kusuriya_no_hitorigoto",
+          "kusuriya_no_hitorigoto_3rd_season",
+          "kusuriya_no_hitorigoto_2nd_season"
+        ]
+      },
+      "GTO: Great Teacher Onizuka": {
+        "alternative_names": [
+          "Great Teacher Onizuka",
+          "GTO"
+        ],
+        "slugs": [
+          "great_teacher_onizuka"
+        ]
+      },
+      "Kaiju No.8": {
+        "alternative_names": [
+          "Kaijuu 8-gou",
+          "Kaiju No. 8 Season 2",
+          "Kaijuu 8-gou 2nd Season",
+          "Kaiju No 8",
+          "Kaiju N 8"
+        ],
+        "slugs": [
+          "kaijuu_8_gou",
+          "kaijuu_8_gou_2nd_season"
+        ]
+      },
+      "Solo Leveling": {
+        "alternative_names": [
+          "Ore dake Level Up na Ken",
+          "Solo Leveling Season 2 -Arise from the Shadow-",
+          "Ore dake Level Up na Ken Season 2: Arise from the Shadow"
+        ],
+        "slugs": [
+          "ore_dake_level_up_na_ken",
+          "ore_dake_level_up_na_ken_season_2_arise_from_the_shadow"
+        ]
+      },
+      "WIND BREAKER": {
+        "alternative_names": [
+          "Wind Breaker Season 2"
+        ],
+        "slugs": [
+          "wind_breaker",
+          "wind_breaker_season_2"
+        ]
+      },
+      "Lycoris Recoil": {
+        "alternative_names": [],
+        "slugs": [
+          "lycoris_recoil"
+        ]
+      },
+      "Durarara!!": {
+        "alternative_names": [
+          "Durarara"
+        ],
+        "slugs": [
+          "durarara"
+        ]
+      },
+      "High School DxD": {
+        "alternative_names": [
+          "High School DxD BorN"
+        ],
+        "slugs": [
+          "high_school_dxd",
+          "high_school_dxd_born"
+        ]
+      },
+      "Another": {
+        "alternative_names": [],
+        "slugs": [
+          "another"
+        ]
+      },
+      "Bakemonogatari": {
+        "alternative_names": [],
+        "slugs": [
+          "bakemonogatari"
+        ]
+      },
+      "Charlotte": {
+        "alternative_names": [],
+        "slugs": [
+          "charlotte"
+        ]
+      },
+      "Himouto! Umaru-chan": {
+        "alternative_names": [
+          "Himouto! Umaru-chan R",
+          "Umaru-chan",
+          "Umaru chan",
+          "Umaru"
+        ],
+        "slugs": [
+          "himouto_umaru_chan",
+          "himouto_umaru_chan_r"
+        ]
+      },
+      "Blue Exorcist": {
+        "alternative_names": [
+          "Ao no Exorcist"
+        ],
+        "slugs": [
+          "ao_no_exorcist"
+        ]
+      },
+      "In/Spectre": {
+        "alternative_names": [
+          "Kyokou Suiri",
+          "In/Spectre 2",
+          "Kyokou Suiri Season 2",
+          "In Spectre"
+        ],
+        "slugs": [
+          "kyokou_suiri",
+          "kyokou_suiri_season_2"
+        ]
+      },
+      "Guilty Crown": {
+        "alternative_names": [],
+        "slugs": [
+          "guilty_crown"
+        ]
+      },
+      "Miss Kobayashi's Dragon Maid": {
+        "alternative_names": [
+          "Kobayashi-san Chi no Maid Dragon",
+          "Miss Kobayashi's Dragon Maid S",
+          "Kobayashi-san Chi no Maid Dragon S",
+          "Dragon Maid"
+        ],
+        "slugs": [
+          "kobayashi_san_chi_no_maid_dragon",
+          "kobayashi_san_chi_no_maid_dragon_s"
+        ]
+      },
+      "Kakegurui": {
+        "alternative_names": [],
+        "slugs": [
+          "kakegurui"
+        ]
+      },
+      "Orb: On the Movements of the Earth": {
+        "alternative_names": [
+          "Chi.: Chikyuu no Undou ni Tsuite",
+          "Orb"
+        ],
+        "slugs": [
+          "chi_chikyuu_no_undou_ni_tsuite"
+        ]
+      },
+      "Is It Wrong to Try to Pick Up Girls in a Dungeon?": {
+        "alternative_names": [
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka",
+          "Is It Wrong To Try To Pick Up Girls in a Dungeon? V",
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka V: Houjou no Megami-hen",
+          "Is It Wrong to Try to Pick Up Girls in a Dungeon? IV Part 2",
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka IV: Fuka Shou - Yakusai-hen",
+          "Is It Wrong to Try to Pick Up Girls in a Dungeon? IV",
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka IV: Shin Shou - Meikyuu-hen",
+          "Is It Wrong to Try to Pick Up Girls in a Dungeon? III: Is It Wrong to Try to Find a Hot Spring in Orario? -Bath God Forever-",
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III OVA",
+          "Is It Wrong to Try to Pick Up Girls in a Dungeon? III",
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka III",
+          "Is It Wrong to Try to Pick Up Girls in a Dungeon? II",
+          "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka II",
+          "DanMachi"
+        ],
+        "slugs": [
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka",
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka_v_houjou_no_megami_hen",
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka_iv_fuka_shou_yakusai_hen",
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka_iv_shin_shou_meikyuu_hen",
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka_iii_ova",
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka_iii",
+          "dungeon_ni_deai_wo_motomeru_no_wa_machigatteiru_darou_ka_ii"
+        ]
+      },
+      "Zom 100: Bucket List of the Dead": {
+        "alternative_names": [
+          "Zom 100: Zombie ni Naru made ni Shitai 100 no Koto",
+          "Zom 100",
+          "Zom100"
+        ],
+        "slugs": [
+          "zom_100_zombie_ni_naru_made_ni_shitai_100_no_koto"
+        ]
+      },
+      "Angel Beats!": {
+        "alternative_names": [
+          "Angel Beats"
+        ],
+        "slugs": [
+          "angel_beats"
+        ]
+      },
+      "Tokyo Revengers": {
+        "alternative_names": [
+          "Tokyo Revengers Season 2",
+          "Tokyo Revengers: Seiya Kessen-hen",
+          "Tokyo Revengers Season 2 Part 2",
+          "Tokyo Revengers: Tenjiku-hen"
+        ],
+        "slugs": [
+          "tokyo_revengers",
+          "tokyo_revengers_seiya_kessen_hen",
+          "tokyo_revengers_tenjiku_hen"
+        ]
+      },
+      "BEASTARS": {
+        "alternative_names": [
+          "BEASTARS Final Season Part 2",
+          "BEASTARS Final Season Part 1",
+          "Beastars Final Season",
+          "BEASTARS Season 2",
+          "Beastars 2nd Season"
+        ],
+        "slugs": [
+          "beastars",
+          "beastars_final_season_part_2",
+          "beastars_final_season",
+          "beastars_2nd_season"
+        ]
+      },
+      "To Your Eternity": {
+        "alternative_names": [
+          "Fumetsu no Anata e",
+          "To Your Eternity Season 3",
+          "Fumetsu no Anata e Season 3",
+          "To Your Eternity Season 2",
+          "Fumetsu no Anata e 2nd Season"
+        ],
+        "slugs": [
+          "fumetsu_no_anata_e",
+          "fumetsu_no_anata_e_season_3",
+          "fumetsu_no_anata_e_2nd_season"
+        ]
+      },
+      "Girlfriend, Girlfriend": {
+        "alternative_names": [
+          "Kanojo mo Kanojo",
+          "Girlfriend Girlfriend"
+        ],
+        "slugs": [
+          "kanojo_mo_kanojo"
+        ]
+      },
+      "The Great Jahy Will Not Be Defeated!": {
+        "alternative_names": [
+          "Jahy-sama wa Kujikenai!",
+          "Jahy",
+          "Jahy-sama"
+        ],
+        "slugs": [
+          "jahy_sama_wa_kujikenai"
+        ]
+      },
+      "Akashic Records of Bastard Magic Instructor": {
+        "alternative_names": [
+          "Rokudenashi Majutsu Koushi to Akashic Records",
+          "Akashic Records"
+        ],
+        "slugs": [
+          "rokudenashi_majutsu_koushi_to_akashic_records"
+        ]
+      },
+      "Science Fell in Love, So I Tried to Prove It": {
+        "alternative_names": [
+          "Rikei ga Koi ni Ochita no de Shoumei shitemita.",
+          "Science Fell in Love, So I Tried to Prove It r=1-sinθ",
+          "Rikei ga Koi ni Ochita no de Shoumei shitemita. r=1-sinθ (Heart)",
+          "Science Fell in Love"
+        ],
+        "slugs": [
+          "rikei_ga_koi_ni_ochita_no_de_shoumei_shitemita",
+          "rikei_ga_koi_ni_ochita_no_de_shoumei_shitemita_heart"
+        ]
+      },
+      "Dead Mount Death Play": {
+        "alternative_names": [
+          "Dead Mount Death Play Part 2"
+        ],
+        "slugs": [
+          "dead_mount_death_play",
+          "dead_mount_death_play_part_2"
+        ]
+      },
+      "takt op.Destiny": {
+        "alternative_names": [
+          "Takt Op. Destiny"
+        ],
+        "slugs": [
+          "takt_op_destiny"
+        ]
+      },
+      "The Case Study of Vanitas": {
+        "alternative_names": [
+          "Vanitas no Karte",
+          "The Case Study of Vanitas Part 2",
+          "Vanitas no Karte Part 2"
+        ],
+        "slugs": [
+          "vanitas_no_karte",
+          "vanitas_no_karte_part_2"
+        ]
+      },
+      "Trapped in a Dating Sim: The World of Otome Games Is Tough for Mobs": {
+        "alternative_names": [
+          "Otomege Sekai wa Mob ni Kibishii Sekai desu",
+          "Trapped in a Dating Sim: The World of Otome Games is Tough for Mobs Season 2",
+          "Otomege Sekai wa Mob ni Kibishii Sekai desu 2",
+          "Trapped in a Dating Sim"
+        ],
+        "slugs": [
+          "otomege_sekai_wa_mob_ni_kibishii_sekai_desu",
+          "otomege_sekai_wa_mob_ni_kibishii_sekai_desu_2"
+        ]
+      },
+      "My Senpai is Annoying": {
+        "alternative_names": [
+          "Senpai ga Uzai Kouhai no Hanashi"
+        ],
+        "slugs": [
+          "senpai_ga_uzai_kouhai_no_hanashi"
+        ]
+      },
+      "Battle Game in 5 Seconds": {
+        "alternative_names": [
+          "Deatte 5-byou de Battle"
+        ],
+        "slugs": [
+          "deatte_5_byou_de_battle"
+        ]
+      },
+      "Monster Musume: Everyday Life With Monster Girls": {
+        "alternative_names": [
+          "Monster Musume no Iru Nichijou"
+        ],
+        "slugs": [
+          "monster_musume_no_iru_nichijou"
+        ]
+      },
+      "Witch Hat Atelier": {
+        "alternative_names": [
+          "Tongari Boushi no Atelier"
+        ],
+        "slugs": [
+          "tongari_boushi_no_atelier"
+        ]
+      },
+      "How a Realist Hero Rebuilt the Kingdom": {
+        "alternative_names": [
+          "Genjitsu Shugi Yuusha no Oukoku Saikenki",
+          "How a Realist Hero Rebuilt the Kingdom Part 2",
+          "Genjitsu Shugi Yuusha no Oukoku Saikenki 2nd Season"
+        ],
+        "slugs": [
+          "genjitsu_shugi_yuusha_no_oukoku_saikenki",
+          "genjitsu_shugi_yuusha_no_oukoku_saikenki_2nd_season"
+        ]
+      },
+      "The World's Finest Assassin Gets Reincarnated in Another World as an Aristocrat": {
+        "alternative_names": [
+          "Sekai Saikou no Ansatsusha, Isekai Kizoku ni Tensei suru",
+          "The World's Finest Assassin",
+          "The World Finest Assassin"
+        ],
+        "slugs": [
+          "sekai_saikou_no_ansatsusha_isekai_kizoku_ni_tensei_suru"
+        ]
+      },
+      "BAKI": {
+        "alternative_names": [
+          "Baki: The Great Raitai Tournament Saga",
+          "Baki 2nd Season",
+          "Baki Hanma",
+          "Hanma Baki: Son of Ogre",
+          "Baki the Grappler",
+          "Grappler Baki"
+        ],
+        "slugs": [
+          "baki",
+          "baki_2nd_season",
+          "hanma_baki_son_of_ogre",
+          "grappler_baki"
+        ]
       }
     }
   ]
