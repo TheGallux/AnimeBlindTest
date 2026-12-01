@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {io,Socket} from "socket.io-client";
-type Player={id:string;name:string;score:number;connected:boolean;guessed:boolean};
-type Room={code:string;hostId:string;phase:"lobby"|"between"|"playing"|"finished";mode:"first"|"everyone";totalRounds:number;duration:number;round:number;deadline?:number;players:Player[]};
+type Player={id:string;name:string;score:number;connected:boolean;guessed:boolean; guesssUsed: number};
+type Room={code:string;hostId:string;phase:"lobby"|"between"|"playing"|"finished";mode:"first"|"everyone";totalRounds:number;duration:number;round:number;deadline?:number;players:Player[]; maxGuesses: number};
 export default function App(){
     const socketRef=useRef<Socket|null>(null),audioRef=useRef<HTMLAudioElement>(null);
     const soundContextRef = useRef<AudioContext | null>(null);
@@ -12,6 +12,7 @@ export default function App(){
     const [timeLeft,setTimeLeft]=useState(30),[clipDuration,setClipDuration]=useState(10);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [activeSuggestion, setActiveSuggestion] = useState(-1);
+    const [maxGuesses, setMaxGuesses] = useState(0);
 
     const playGuessSound = (correct: boolean) => {
         const ctx = soundContextRef.current;
@@ -188,7 +189,8 @@ export default function App(){
             mode,
             totalRounds: rounds,
             duration,
-            reflectionTime
+            reflectionTime,
+            maxGuesses
         });
     };
     const join=()=>{if(!name.trim())return setNotice("Choose a username first.");socketRef.current?.emit("room:join",{name,code});};
@@ -216,6 +218,23 @@ export default function App(){
                             </option>
                         ))}
                     </select>
+                </div><div>
+                    <label>
+                        Maximum guesses per player
+                    </label>
+
+                        <select
+                            value={maxGuesses}
+                            onChange={e => setMaxGuesses(Number(e.target.value))}
+                        >
+                            <option value={0}>Unlimited</option>
+                            <option value={1}>1 guess</option>
+                            <option value={2}>2 guesses</option>
+                            <option value={3}>3 guesses</option>
+                            <option value={5}>5 guesses</option>
+                            <option value={10}>10 guesses</option>
+                            <option value={20}>20 guesses</option>
+                        </select>
                 </div></div>
                 <button className="primary full" onClick={create}>Create private room <span>→</span></button>
                 <div className="divider"/><h3>Join a room</h3><div className="joinrow"><input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button className="secondary" onClick={join}>Join room</button></div>
@@ -334,7 +353,44 @@ export default function App(){
                         Play again <span>↻</span>
                     </button>
                 )}
-            </div><aside className="panel scoreboard"><div className="scorehead"><div><span className="eyebrow">LIVE RANKING</span><h3>Players</h3></div><span className="count">{room.players.length}</span></div>{sorted.map((p,i)=><div className="scoreplayer" key={p.id}><span className="rank">{i+1}</span><span className="avatar">{p.name.slice(0,1).toUpperCase()}</span><div className="scoreidentity"><b>{p.name}{p.id===room.hostId?" ✦":""}</b><small>{p.connected?(p.guessed&&room.phase==="playing"?"GUESSED":"CONNECTED"):"DISCONNECTED"}</small></div><strong>{p.score}</strong></div>)}</aside></div></>}
+                </div>
+<aside className="panel scoreboard">
+    <div className="scorehead">
+        <div>
+            <span className="eyebrow">LIVE RANKING</span>
+            <h3>Players</h3>
+        </div>
+        <span className="count">{room.players.length}</span>
+    </div>
+
+    {sorted.map((p, i) => (
+        <div className="scoreplayer" key={p.id}>
+            <span className="rank">{i + 1}</span>
+            <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>
+
+            <div className="scoreidentity">
+                <b>{p.name}{p.id === room.hostId ? " ✦" : ""}</b>
+
+                <small>
+                    {p.connected
+                        ? (p.guessed && room.phase === "playing" ? "GUESSED" : "CONNECTED")
+                        : "DISCONNECTED"}
+                </small>
+
+                {room.maxGuesses > 0 && room.phase === "playing" && (
+                    <small>
+                        {Math.max(0, room.maxGuesses - (p.guessesUsed ?? 0))} guesses left
+                    </small>
+                )}
+            </div>
+
+            <strong>{p.score}</strong>
+        </div>
+    ))}
+</aside>
+</div>
+</>
+            }
             </section>}
             <footer><span>OP BLIND TEST</span><span>Made for anime nights with friends.</span></footer>
                 </main>

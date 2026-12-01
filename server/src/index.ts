@@ -19,6 +19,7 @@ type Player = {
     score: number;
     connected: boolean;
     guessed: boolean;
+    guessesUsed: number;
 };
 
 type Theme = {
@@ -67,6 +68,7 @@ type Room = {
     lastAnime?: string;
     answers: Record<string, string>;
     reflectionTime: number;
+    maxGuesses: number;
 };
 
 // ============================================================
@@ -386,13 +388,15 @@ const publicRoom = (r: Room) => ({
     duration: r.duration,
     round: r.round,
     deadline: r.deadline,
+    maxGuesses: r.maxGuesses,
 
     players: [...r.players.values()].map(p => ({
         id: p.id,
         name: p.name,
         score: p.score,
         connected: p.connected,
-        guessed: p.guessed
+        guessed: p.guessed,
+        guessesUsed: p.guessesUsed
     }))
 });
 
@@ -835,6 +839,7 @@ async function startRound(r: Room) {
 
         for (const p of r.players.values()) {
             p.guessed = false;
+            p.guessesUsed = 0;
         }
 
         r.phase = "playing";
@@ -893,7 +898,7 @@ io.on("connection", socket => {
 
     socket.on(
         "room:create",
-        ({ name, mode, totalRounds, duration, reflectionTime }: any) => {
+        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses }: any) => {
 
             const clean = String(name || "")
                 .trim()
@@ -935,7 +940,9 @@ io.on("connection", socket => {
                 reflectionTime: Math.min(
                     60,
                     Math.max(10, Number(reflectionTime) || 30)
-                )
+                ),
+
+                maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
             };
 
             r.players.set(socket.id, {
@@ -943,7 +950,8 @@ io.on("connection", socket => {
                 name: clean,
                 score: 0,
                 connected: true,
-                guessed: false
+                guessed: false,
+                guessedUsed: 0
             });
 
             rooms.set(code, r);
@@ -1002,7 +1010,8 @@ io.on("connection", socket => {
                 name: clean,
                 score: 0,
                 connected: true,
-                guessed: false
+                guessed: false,
+                guessesUsed: 0,
             });
 
             socket.join(r.code);
@@ -1143,6 +1152,19 @@ io.on("connection", socket => {
                 return;
             }
 
+            if (
+                r.maxGuesses > 0 &&
+                p.guessesUsed >= r.maxGuesses
+            ) {
+                socket.emit("guess:result", {
+                    correct: false,
+                    message: "You've used all your guesses for this round."
+                });
+                return;
+            }
+
+            p.guessesUsed++;
+
             if (!isCorrectAnswer(value, r.theme!.anime)) {
                 socket.to(r.code).emit("guess:activity", {
                     playerName: p.name,
@@ -1153,6 +1175,8 @@ io.on("connection", socket => {
                     correct: false,
                     message: "Not quite — try again!"
                 });
+
+                emitRoom(r);
 
                 return;
             }
