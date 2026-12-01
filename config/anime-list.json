@@ -1462,6 +1462,14 @@
           "hanma_baki_son_of_ogre",
           "grappler_baki"
         ]
+      },
+      "Hinomaru Sumo": {
+        "alternative_names": [
+          "Hinomaru Zumou"
+        ],
+        "slugs": [
+          "hinomaru_zumou"
+        ]
       }
     }
   ]
