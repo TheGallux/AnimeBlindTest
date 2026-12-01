@@ -581,7 +581,7 @@ async function preloadAnime() {
             `[AnimeThemes] Progress: ${loaded + failed}/${allSlugs.length}`
         );
 
-        await sleep(150);
+        await sleep(50);
     }
 
     // Build the opening pools for each franchise.

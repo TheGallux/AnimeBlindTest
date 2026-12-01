@@ -85,6 +85,22 @@ export default function App(){
                         }
                     }}
                 />
+                <div className="volume-control">
+                    <span>🔈</span>
+                    <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        defaultValue="0.7"
+                        onChange={e => {
+                            if (audioRef.current) {
+                                audioRef.current.volume = Number(e.target.value);
+                            }
+                        }}
+                    />
+                    <span>🔊</span>
+                </div>
                 {isHost && room.phase === "playing" && (
                     <div className="host-controls">
                         <button

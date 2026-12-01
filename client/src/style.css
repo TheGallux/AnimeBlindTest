@@ -459,14 +459,29 @@ header {
     margin: 17px auto
 }
 
-.guessform input {
-    min-width: 0
-}
-
 .success {
     color: #8de2b0;
     font-size: 12px;
     margin: 12px
+}
+
+.volume-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 16px auto;
+    max-width: 220px;
+}
+
+.volume-control input {
+    width: 150px;
+    cursor: pointer;
+    accent-color: var(--accent);
+}
+
+.guessform input {
+    min-width: 0
 }
 
 .answer {
