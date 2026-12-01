@@ -4,12 +4,67 @@ type Player={id:string;name:string;score:number;connected:boolean;guessed:boolea
 type Room={code:string;hostId:string;phase:"lobby"|"between"|"playing"|"finished";mode:"first"|"everyone";totalRounds:number;duration:number;round:number;deadline?:number;players:Player[]};
 export default function App(){
     const socketRef=useRef<Socket|null>(null),audioRef=useRef<HTMLAudioElement>(null);
+    const soundContextRef = useRef<AudioContext | null>(null);
     const [name,setName]=useState(""),[code,setCode]=useState(""),[room,setRoom]=useState<Room|null>(null),[isHost,setIsHost]=useState(false);
     const [mode,setMode]=useState<"first"|"everyone">("first"),[rounds,setRounds]=useState(10),[duration,setDuration]=useState(10);
     const [guess,setGuess]=useState(""),[notice,setNotice]=useState(""),[answer,setAnswer]=useState(""),[openingTitle,setOpeningTitle]=useState(""),[mediaUrl,setMediaUrl]=useState("");
     const [timeLeft,setTimeLeft]=useState(30),[clipDuration,setClipDuration]=useState(10);
+
+    const playGuessSound = (correct: boolean) => {
+        const ctx = soundContextRef.current;
+        if (!ctx || ctx.state !== "running") return;
+
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+
+        oscillator.type = correct ? "sine" : "square";
+
+        oscillator.frequency.setValueAtTime(
+            correct ? 660 : 180,
+            now
+        );
+
+        if (correct) {
+            oscillator.frequency.setValueAtTime(880, now + 0.12);
+        }
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        oscillator.start(now);
+        oscillator.stop(now + 0.32);
+    };
+
+    useEffect(() => {
+        const unlockAudio = () => {
+            if (!soundContextRef.current) {
+                soundContextRef.current = new AudioContext();
+            }
+
+            if (soundContextRef.current.state === "suspended") {
+                void soundContextRef.current.resume();
+            }
+        };
+
+        window.addEventListener("pointerdown", unlockAudio);
+
+        return () => {
+            window.removeEventListener("pointerdown", unlockAudio);
+        };
+    }, []);
+
     useEffect(()=>{
         const s=io();
+
+        s.on("guess:activity", ({ correct }: { correct: boolean }) => {
+            playGuessSound(correct);
+        });
 
         s.on("connect", () => {
             console.log("[Socket.IO] Connected:", s.id);

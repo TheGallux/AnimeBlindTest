@@ -1061,6 +1061,11 @@ io.on("connection", socket => {
             }
 
             if (!isCorrectAnswer(value, r.theme!.anime)) {
+                socket.to(r.code).emit("guess:activity", {
+                    playerName: p.name,
+                    correct: false
+                });
+
                 socket.emit("guess:result", {
                     correct: false,
                     message: "Not quite — try again!"
@@ -1071,6 +1076,11 @@ io.on("connection", socket => {
 
             p.guessed = true;
             p.score += 1;
+
+            socket.to(r.code).emit("guess:activity", {
+                playerName: p.name,
+                correct: true
+            });
 
             socket.emit("guess:result", {
                 correct: true,
