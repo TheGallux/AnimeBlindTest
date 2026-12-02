@@ -65,6 +65,7 @@ export default function App() {
     const [guess, setGuess] = useState("");
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [activeSuggestion, setActiveSuggestion] = useState(-1);
+    const [roundWinners, setRoundWinners] = useState<string[]>([]);
 
     const [settingsLoaded, setSettingsLoaded] = useState(false);
 
@@ -398,16 +399,19 @@ export default function App() {
                 answer: revealedAnswer,
                 themeTitle,
                 imageUrl,
-                final
+                final,
+                winners
             }: {
                 answer: string;
                 themeTitle: string;
                 imageUrl: string | null;
                 final: boolean;
+                winners: string[];
             }) => {
                 setGuess("");
                 setSuggestions([]);
                 setActiveSuggestion(-1);
+                setRoundWinners(winners ?? []);
 
                 setAnswer(revealedAnswer);
                 setOpeningTitle(themeTitle || "");
@@ -1108,6 +1112,18 @@ export default function App() {
                                           )}
 
                                           <div className="answer-info">
+                                              <div className="round-winners">
+                                                  <small>🏆 ROUND WINNER{roundWinners.length > 1 ? "S" : ""}</small>
+
+                                                  {roundWinners.length > 0 ? (
+                                                      <p>
+                                                          <b>{roundWinners.join(", ")}</b>
+                                                      </p>
+                                                  ) : (
+                                                      <p>Nobody got it this round.</p>
+                                                  )}
+                                              </div>
+
                                               <div>
                                                   <small>THE ANSWER</small>
                                                   <p><b>{answer}</b></p>

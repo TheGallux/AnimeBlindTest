@@ -75,6 +75,7 @@ type Room = {
     reflectionTime: number;
     maxGuesses: number;
     usedFranchises: Set<string>;
+    roundWinners: string[];
 };
 
 // ============================================================
@@ -850,7 +851,8 @@ function finishRound(r: Room) {
         themeTitle: r.theme?.title,
         imageUrl: r.theme?.imageUrl ?? null,
         round: r.round,
-        final: r.round >= r.totalRounds
+        final: r.round >= r.totalRounds,
+        winners: r.roundWinners,
     });
 
     emitRoom(r);
@@ -887,6 +889,7 @@ async function startRound(r: Room) {
 
         r.round++;
         r.answers = {};
+        r.roundWinners = [];
 
         for (const p of r.players.values()) {
             p.guessed = false;
@@ -999,6 +1002,7 @@ io.on("connection", socket => {
 
                     maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
                     usedFranchises: new Set(),
+                    roundWinners: [],
             };
 
             r.players.set(host.id, host);
@@ -1245,6 +1249,7 @@ io.on("connection", socket => {
             } else {
                 p.guessed = true;
                 p.score += 1;
+                r.roundWinners.push(p.name);
 
                 socket.to(r.code).emit("guess:activity", {
                     playerName: p.name,
@@ -1382,6 +1387,7 @@ io.on("connection", socket => {
         r.theme = undefined;
         r.deadline = undefined;
         r.answers = {};
+        r.roundWinners = [];
 
         for (const p of r.players.values()) {
             p.score = 0;
