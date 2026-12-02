@@ -840,22 +840,20 @@ function clearTimer(r: Room) {
 function finishRound(r: Room) {
     clearTimer(r);
 
-    r.phase =
-        r.round >= r.totalRounds
-            ? "finished"
-            : "between";
+    // Keep the final round in "between" until the host
+    // explicitly chooses to show the leaderboard.
+    r.phase = "between";
+    r.deadline = undefined;
 
-            r.deadline = undefined;
+    io.to(r.code).emit("round:ended", {
+        answer: r.theme?.anime,
+        themeTitle: r.theme?.title,
+        imageUrl: r.theme?.imageUrl ?? null,
+        round: r.round,
+        final: r.round >= r.totalRounds
+    });
 
-            io.to(r.code).emit("round:ended", {
-                answer: r.theme?.anime,
-                themeTitle: r.theme?.title,
-                imageUrl: r.theme?.imageUrl ?? null,
-                round: r.round,
-                final: r.phase === "finished"
-            });
-
-            emitRoom(r);
+    emitRoom(r);
 }
 
 function everyoneIsOutOfGuesses(r: Room): boolean {
@@ -1119,26 +1117,42 @@ io.on("connection", socket => {
         const r = getRoom(socket);
 
         if (!r || !isHost(socket, r)) {
-            return error(
-                socket,
-                "Only the host can start the next round."
-            );
+            return error(socket, "Only the host can start the next round.");
         }
 
         if (r.phase !== "between") {
-            return error(
-                socket,
-                "The round is not ready to advance."
-            );
+            return error(socket, "The round is not ready to advance.");
         }
 
+        // The final leaderboard has its own separate event.
         if (r.round >= r.totalRounds) {
-            r.phase = "finished";
-            emitRoom(r);
-            return;
+            return error(socket, "The final round is complete. Show the leaderboard instead.");
         }
 
         void startRound(r);
+    });
+
+    // --------------------------------------------------------
+    // SHOW FINAL LEADERBOARD — HOST ONLY
+    // --------------------------------------------------------
+
+    socket.on("game:show-leaderboard", () => {
+        const r = getRoom(socket);
+
+        if (!r || !isHost(socket, r)) {
+            return error(socket, "Only the host can show the leaderboard.");
+        }
+
+        if (
+            r.phase !== "between" ||
+            r.round < r.totalRounds
+        ) {
+            return error(socket, "The final round isn't finished yet.");
+        }
+
+        r.phase = "finished";
+
+        emitRoom(r);
     });
 
     // --------------------------------------------------------
@@ -1372,6 +1386,7 @@ io.on("connection", socket => {
         for (const p of r.players.values()) {
             p.score = 0;
             p.guessed = false;
+            p.guessesUsed = 0;
         }
 
         io.to(r.code).emit("game:restarted");
