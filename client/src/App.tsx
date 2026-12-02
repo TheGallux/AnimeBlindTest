@@ -30,6 +30,7 @@ type GameSettings = {
     duration: number;
     reflectionTime: number;
     maxGuesses: number;
+    volume: number;
 };
 
 const RECONNECT_KEY = "animeBlindTestReconnect";
@@ -50,6 +51,7 @@ export default function App() {
 
     const [name, setName] = useState("");
     const [code, setCode] = useState("");
+    const [volume, setVolume] = useState(0.7);
 
     const [room, setRoom] = useState<Room | null>(null);
     const [isHost, setIsHost] = useState(false);
@@ -169,6 +171,10 @@ export default function App() {
                 if (settings.maxGuesses !== undefined) {
                     setMaxGuesses(settings.maxGuesses);
                 }
+
+                if (settings.volume !== undefined) {
+                    setVolume(Math.max(0, Math.min(1, settings.volume)));
+                }
             } catch (error) {
                 console.error("[Settings] Failed to load:", error);
                 localStorage.removeItem(SETTINGS_KEY);
@@ -187,7 +193,8 @@ export default function App() {
             rounds,
             duration,
             reflectionTime,
-            maxGuesses
+            maxGuesses,
+            volume
         };
 
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -200,7 +207,8 @@ export default function App() {
         rounds,
         duration,
         reflectionTime,
-        maxGuesses
+        maxGuesses,
+        volume
     ]);
 
     // --------------------------------------------------
@@ -949,21 +957,15 @@ export default function App() {
                                   {/* Volume */}
                                   <div className="volume-control">
                                       <span>🔈</span>
-
                                       <input
+                                          id="volume-setting"
                                           type="range"
                                           min="0"
                                           max="1"
                                           step="0.01"
-                                          defaultValue="0.7"
-                                          onChange={event => {
-                                              if (audioRef.current) {
-                                                  audioRef.current.volume =
-                                                      Number(event.target.value);
-                                              }
-                                          }}
+                                          value={volume}
+                                          onChange={event => setVolume(Number(event.target.value))}
                                       />
-
                                       <span>🔊</span>
                                   </div>
 
