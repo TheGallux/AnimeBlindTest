@@ -138,7 +138,7 @@ function loadAnimeCache() {
             if (
                 data &&
                 typeof data === "object" &&
-                Array.isArray((data as AnimeData).themes)
+            Array.isArray((data as AnimeData).themes)
             ) {
                 cache.set(slug, data as AnimeData);
             }
@@ -233,7 +233,7 @@ try {
                 alternative_names: Array.isArray(configEntry.alternative_names)
                     ? configEntry.alternative_names
                     : [],
-                slugs: configEntry.slugs
+                    slugs: configEntry.slugs
             };
         }
     }
@@ -294,9 +294,9 @@ function createPlayer(name: string, socketId: string): Player {
 
 function normalizeAnswer(value: string): string {
     return value
-        .normalize("NFKC")
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]/gu, "");
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function levenshteinDistance(a: string, b: string): number {
@@ -372,10 +372,10 @@ function getAnimeSuggestions(input: string): string[] {
     );
 
     return results
-        .filter(result => Number.isFinite(result.score))
-        .sort((a, b) => a.score - b.score)
-        .slice(0, 5)
-        .map(result => result.franchise);
+    .filter(result => Number.isFinite(result.score))
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 5)
+    .map(result => result.franchise);
 }
 
 function isCorrectAnswer(
@@ -518,13 +518,13 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                         ? retryAfter * 1000
                         : 3000 * attempt;
 
-                console.warn(
-                    `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
-                    `Retrying in ${delay / 1000}s...`
-                );
+                        console.warn(
+                            `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
+                                `Retrying in ${delay / 1000}s...`
+                        );
 
-                await sleep(delay);
-                continue;
+                        await sleep(delay);
+                        continue;
             }
 
             if (!response.ok) {
@@ -538,8 +538,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
             if (json.errors?.length) {
                 throw new Error(
                     json.errors
-                        .map((e: any) => e.message)
-                        .join("; ")
+                    .map((e: any) => e.message)
+                    .join("; ")
                 );
             }
 
@@ -578,34 +578,34 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                 const videos = (
                     theme.animethemeentries ?? []
                 )
-                    .flatMap((entry: any) =>
-                        entry.videos?.nodes ?? []
-                    )
-                    .filter((video: any) => video.link);
+                .flatMap((entry: any) =>
+                         entry.videos?.nodes ?? []
+                        )
+                        .filter((video: any) => video.link);
 
-                if (videos.length === 0) {
-                    continue;
-                }
+                        if (videos.length === 0) {
+                            continue;
+                        }
 
-                // Prefer the highest resolution.
-                const video = [...videos].sort(
-                    (a: any, b: any) =>
-                        (b.resolution ?? 0) -
-                        (a.resolution ?? 0)
-                )[0];
+                        // Prefer the highest resolution.
+                        const video = [...videos].sort(
+                            (a: any, b: any) =>
+                                (b.resolution ?? 0) -
+                                (a.resolution ?? 0)
+                        )[0];
 
-                themes.push({
-                    anime: animeName,
-                    animeSlug: slug,
-                    franchise: "",
-                    title:
-                        theme.song?.title?.romaji ||
-                        theme.song?.title?.native ||
-                        `Opening ${theme.sequence ?? ""}`,
-                    artist: "",
-                    url: video.link,
-                    start: 0
-                });
+                        themes.push({
+                            anime: animeName,
+                            animeSlug: slug,
+                            franchise: "",
+                            title:
+                                theme.song?.title?.romaji ||
+                                theme.song?.title?.native ||
+                                `Opening ${theme.sequence ?? ""}`,
+                            artist: "",
+                            url: video.link,
+                            start: 0
+                        });
             }
 
             const result: AnimeData = {
@@ -633,7 +633,7 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
 
             console.warn(
                 `[AnimeThemes] Failed ${slug}: ${String(e)}. ` +
-                `Retrying in ${delay / 1000}s...`
+                    `Retrying in ${delay / 1000}s...`
             );
 
             await sleep(delay);
@@ -654,18 +654,18 @@ async function preloadAnime() {
     const allSlugs = [
         ...new Set(
             entries.flatMap(([, entry]) =>
-                entry.slugs.filter(
-                    slug =>
-                        typeof slug === "string" &&
-                        slug.trim().length > 0
-                )
+                            entry.slugs.filter(
+                                slug =>
+                                    typeof slug === "string" &&
+                                    slug.trim().length > 0
             )
+                           )
         )
     ];
 
     console.log(
         `[AnimeThemes] Preparing ${allSlugs.length} anime ` +
-        `across ${entries.length} franchises.`
+            `across ${entries.length} franchises.`
     );
 
     let loaded = 0;
@@ -736,15 +736,15 @@ async function preloadAnime() {
     }
 
     const playable = [...franchiseThemes.values()]
-        .filter(themes => themes.length > 0)
-        .length;
+    .filter(themes => themes.length > 0)
+    .length;
 
     animeReady = true;
 
     console.log(
         `[AnimeThemes] Ready. ` +
-        `${loaded} loaded, ${failed} failed, ` +
-        `${playable} playable franchises.`
+            `${loaded} loaded, ${failed} failed, ` +
+            `${playable} playable franchises.`
     );
 }
 
@@ -761,7 +761,7 @@ async function chooseTheme(r: Room): Promise<Theme> {
 
     // Only franchises with playable openings.
     const playableFranchises = [...franchiseThemes.entries()]
-        .filter(([, themes]) => themes.length > 0);
+    .filter(([, themes]) => themes.length > 0);
 
     if (playableFranchises.length === 0) {
         throw new Error("No playable franchises found.");
@@ -828,16 +828,32 @@ function finishRound(r: Room) {
             ? "finished"
             : "between";
 
-    r.deadline = undefined;
+            r.deadline = undefined;
 
-    io.to(r.code).emit("round:ended", {
-        answer: r.theme?.anime,
-        themeTitle: r.theme?.title,
-        round: r.round,
-        final: r.phase === "finished"
-    });
+            io.to(r.code).emit("round:ended", {
+                answer: r.theme?.anime,
+                themeTitle: r.theme?.title,
+                round: r.round,
+                final: r.phase === "finished"
+            });
 
-    emitRoom(r);
+            emitRoom(r);
+}
+
+function everyoneIsOutOfGuesses(r: Room): boolean {
+    const connectedPlayers = [...r.players.values()].filter(
+        player => player.connected
+    );
+
+    return (
+        connectedPlayers.length > 0 &&
+            connectedPlayers.every(
+                player =>
+                    player.guessed ||
+                    (r.maxGuesses > 0 &&
+                     player.guessesUsed >= r.maxGuesses)
+        )
+    );
 }
 
 async function startRound(r: Room) {
@@ -922,8 +938,8 @@ io.on("connection", socket => {
         ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses }: any) => {
 
             const clean = String(name || "")
-                .trim()
-                .slice(0, 20);
+            .trim()
+            .slice(0, 20);
 
             if (!clean) {
                 return error(socket, "Enter a username.");
@@ -946,27 +962,27 @@ io.on("connection", socket => {
                     ? "everyone"
                     : "first",
 
-                totalRounds: Math.max(
-                    1,
-                    Math.min(50, Number(totalRounds) || 10)
-                ),
+                    totalRounds: Math.max(
+                        1,
+                        Math.min(50, Number(totalRounds) || 10)
+                    ),
 
-                duration: Math.max(
-                    1,
-                    Math.min(60, Number(duration) || 10)
-                ),
+                    duration: Math.max(
+                        1,
+                        Math.min(60, Number(duration) || 10)
+                    ),
 
-                round: 0,
-                used: new Set(),
-                answers: {},
+                    round: 0,
+                    used: new Set(),
+                    answers: {},
 
-                reflectionTime: Math.min(
-                    60,
-                    Math.max(10, Number(reflectionTime) || 30)
-                ),
+                    reflectionTime: Math.min(
+                        60,
+                        Math.max(10, Number(reflectionTime) || 30)
+                    ),
 
-                maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
-                usedFranchises: new Set(),
+                    maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
+                    usedFranchises: new Set(),
             };
 
             r.players.set(host.id, host);
@@ -998,8 +1014,8 @@ io.on("connection", socket => {
             );
 
             const clean = String(name || "")
-                .trim()
-                .slice(0, 20);
+            .trim()
+            .slice(0, 20);
 
             if (!r) {
                 return error(socket, "Room not found.");
@@ -1161,8 +1177,8 @@ io.on("connection", socket => {
             }
 
             const value = String(guess || "")
-                .trim()
-                .slice(0, 100);
+            .trim()
+            .slice(0, 100);
 
             if (!value) {
                 return;
@@ -1181,7 +1197,9 @@ io.on("connection", socket => {
 
             p.guessesUsed++;
 
-            if (!isCorrectAnswer(value, r.theme!.anime)) {
+            const correct = isCorrectAnswer(value, r.theme!.anime);
+
+            if (!correct) {
                 socket.to(r.code).emit("guess:activity", {
                     playerName: p.name,
                     correct: false
@@ -1189,48 +1207,41 @@ io.on("connection", socket => {
 
                 socket.emit("guess:result", {
                     correct: false,
-                    message: "Not quite — try again!"
+                    message: "Not quite - try again!"
                 });
 
-                emitRoom(r);
+            } else {
+                p.guessed = true;
+                p.score += 1;
 
-                return;
+                socket.to(r.code).emit("guess:activity", {
+                    playerName: p.name,
+                    correct: true
+                });
+
+                socket.emit("guess:result", {
+                    correct: true,
+                    message: "Correct!"
+                });
+
+                io.to(r.code).emit("player:guessed", {
+                    playerId: p.id,
+                    playerName: p.name
+                });
             }
-
-            p.guessed = true;
-            p.score += 1;
-
-            socket.to(r.code).emit("guess:activity", {
-                playerName: p.name,
-                correct: true
-            });
-
-            socket.emit("guess:result", {
-                correct: true,
-                message: "Correct!"
-            });
-
-            io.to(r.code).emit("player:guessed", {
-                playerId: p.id,
-                playerName: p.name
-            });
 
             emitRoom(r);
 
-            if (r.mode === "first") {
+            // First-correct mode ends as soon as someone answers correctly.
+            if (correct && r.mode === "first") {
                 finishRound(r);
                 return;
             }
 
-            const connected = [
-                ...r.players.values()
-            ].filter(x => x.connected);
-
-            if (
-                connected.length > 0 &&
-                connected.every(x => x.guessed)
-            ) {
+            // Both modes end when nobody has any guesses remaining.
+            if (everyoneIsOutOfGuesses(r)) {
                 finishRound(r);
+                return;
             }
         }
     );
@@ -1265,7 +1276,7 @@ io.on("connection", socket => {
             if (
                 current &&
                 !current.connected &&
-                current.socketId === socket.id
+            current.socketId === socket.id
             ) {
                 r.players.delete(player.id);
 
