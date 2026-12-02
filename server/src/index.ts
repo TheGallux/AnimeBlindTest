@@ -33,11 +33,13 @@ type Theme = {
     artist: string;
     url: string;
     start: number;
+    imageUrl: string | null;
 };
 
 type AnimeData = {
     name: string;
     themes: Theme[];
+    imageUrl: string | null;
 };
 
 type AnimeConfigEntry = {
@@ -444,7 +446,10 @@ function errorForRoom(r: Room, message: string) {
 async function fetchAnime(slug: string): Promise<AnimeData> {
     const cached = cache.get(slug);
 
-    if (cached) {
+    if (
+        cached &&
+        Object.prototype.hasOwnProperty.call(cached, "imageUrl")
+    ) {
         return cached;
     }
 
@@ -455,6 +460,13 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                 romaji
                 english
                 native
+            }
+
+            images {
+                nodes {
+                    facet
+                    link
+                }
             }
 
             animethemes {
@@ -552,7 +564,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
 
                 const empty: AnimeData = {
                     name: slug,
-                    themes: []
+                    themes: [],
+                    imageUrl: null
                 };
 
                 cache.set(slug, empty);
@@ -566,6 +579,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                 anime.title?.romaji ||
                 anime.title?.native ||
                 slug;
+
+            const imageUrl: string | null = anime.images?.nodes?.[0]?.link ?? null;
 
             const themes: Theme[] = [];
 
@@ -610,7 +625,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
 
             const result: AnimeData = {
                 name: animeName,
-                themes
+                themes,
+                imageUrl
             };
 
             cache.set(slug, result);
@@ -710,7 +726,8 @@ async function preloadAnime() {
                 themes.push({
                     ...theme,
                     anime: franchise,
-                    franchise
+                    franchise,
+                    imageUrl: data.imageUrl
                 });
             }
         }
@@ -833,6 +850,7 @@ function finishRound(r: Room) {
             io.to(r.code).emit("round:ended", {
                 answer: r.theme?.anime,
                 themeTitle: r.theme?.title,
+                imageUrl: r.theme?.imageUrl ?? null,
                 round: r.round,
                 final: r.phase === "finished"
             });

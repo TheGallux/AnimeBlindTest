@@ -69,6 +69,7 @@ export default function App() {
     const [notice, setNotice] = useState("");
     const [answer, setAnswer] = useState("");
     const [openingTitle, setOpeningTitle] = useState("");
+    const [answerImage, setAnswerImage] = useState("");
 
     const [mediaUrl, setMediaUrl] = useState("");
     const [timeLeft, setTimeLeft] = useState(30);
@@ -320,6 +321,7 @@ export default function App() {
                 setNotice("");
                 setAnswer("");
                 setOpeningTitle("");
+                setAnswerImage("");
                 setGuess("");
 
                 localStorage.setItem(
@@ -345,6 +347,7 @@ export default function App() {
             ({ round, totalRounds, deadline, duration: clipLength }: any) => {
                 setAnswer("");
                 setOpeningTitle("");
+                setAnswerImage("");
                 setGuess("");
                 setSuggestions([]);
                 setActiveSuggestion(-1);
@@ -385,10 +388,12 @@ export default function App() {
             ({
                 answer: revealedAnswer,
                 themeTitle,
+                imageUrl,
                 final
             }: {
                 answer: string;
                 themeTitle: string;
+                imageUrl: string | null;
                 final: boolean;
             }) => {
                 setGuess("");
@@ -397,11 +402,12 @@ export default function App() {
 
                 setAnswer(revealedAnswer);
                 setOpeningTitle(themeTitle || "");
+                setAnswerImage(imageUrl || "");
 
                 setNotice(
                     final
                         ? "Game finished!"
-                        : "Round finished — waiting for the host."
+                        : "Round finished - waiting for the host."
                 );
             }
         );
@@ -904,7 +910,7 @@ export default function App() {
                                     <span className="timer">
                                         {room.phase === "playing"
                                             ? `${timeLeft}s`
-                                            : "—"}
+                                            : "-"}
                                     </span>
                                 </div>
 
@@ -1081,20 +1087,36 @@ export default function App() {
                                 {me?.guessed &&
                                     room.phase === "playing" && (
                                         <div className="success">
-                                            ✓ Correct — you've scored this
+                                            ✓ Correct - you've scored this
                                             round!
                                         </div>
-                                    )}
+                                )}
 
-                                {/* Answer is only shown after the round */}
+                                {/* Answer and anime artwork are only shown after the round */}
                                 {answer && room.phase === "between" && (
                                     <div className="answer">
-                                        <small>THE ANSWER</small>
-                                        <b>{answer}</b>
-
-                                        {openingTitle && (
-                                            <p>Opening: {openingTitle}</p>
+                                        {answerImage && (
+                                            <img
+                                                src={answerImage}
+                                                alt={`${answer} artwork`}
+                                                className="answer-image"
+                                                loading="lazy"
+                                            />
                                         )}
+
+                                        <div className="answer-info">
+                                            <div>
+                                                <small>THE ANSWER</small>
+                                                <p><b>{answer}</b></p>
+                                            </div>
+
+                                            {openingTitle && (
+                                                <div>
+                                                    <small>OPENING</small>
+                                                    <p>{openingTitle}</p>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 )}
 
@@ -1154,8 +1176,8 @@ export default function App() {
                                                     ? "DISCONNECTED"
                                                     : player.guessed &&
                                                         room.phase === "playing"
-                                                        ? "GUESSED"
-                                                        : "CONNECTED"}
+                                                            ? "GUESSED"
+                                                            : "CONNECTED"}
                                             </small>
 
                                             {room.maxGuesses > 0 &&
@@ -1165,11 +1187,11 @@ export default function App() {
                                                             0,
                                                             room.maxGuesses -
                                                                 (player.guessesUsed ??
-                                                                    0)
+                                                                 0)
                                                         )}{" "}
                                                         guesses left
                                                     </small>
-                                                )}
+                                            )}
                                         </div>
 
                                         <strong>{player.score}</strong>
