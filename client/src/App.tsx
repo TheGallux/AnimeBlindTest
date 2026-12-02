@@ -64,6 +64,8 @@ export default function App() {
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [activeSuggestion, setActiveSuggestion] = useState(-1);
 
+    const [settingsLoaded, setSettingsLoaded] = useState(false);
+
     const [notice, setNotice] = useState("");
     const [answer, setAnswer] = useState("");
     const [openingTitle, setOpeningTitle] = useState("");
@@ -150,27 +152,34 @@ export default function App() {
     useEffect(() => {
         const saved = localStorage.getItem(SETTINGS_KEY);
 
-        if (!saved) return;
+        if (saved) {
+            try {
+                const settings = JSON.parse(saved) as Partial<GameSettings>;
 
-        try {
-            const settings = JSON.parse(saved) as Partial<GameSettings>;
+                if (settings.name !== undefined) setName(settings.name);
+                if (settings.mode) setMode(settings.mode);
+                if (settings.rounds !== undefined) setRounds(settings.rounds);
+                if (settings.duration !== undefined) setDuration(settings.duration);
 
-            if (settings.name !== undefined) setName(settings.name);
-            if (settings.mode) setMode(settings.mode);
-            if (settings.rounds !== undefined) setRounds(settings.rounds);
-            if (settings.duration !== undefined) setDuration(settings.duration);
-            if (settings.reflectionTime !== undefined) {
-                setReflectionTime(settings.reflectionTime);
+                if (settings.reflectionTime !== undefined) {
+                    setReflectionTime(settings.reflectionTime);
+                }
+
+                if (settings.maxGuesses !== undefined) {
+                    setMaxGuesses(settings.maxGuesses);
+                }
+            } catch (error) {
+                console.error("[Settings] Failed to load:", error);
+                localStorage.removeItem(SETTINGS_KEY);
             }
-            if (settings.maxGuesses !== undefined) {
-                setMaxGuesses(settings.maxGuesses);
-            }
-        } catch {
-            localStorage.removeItem(SETTINGS_KEY);
         }
+
+        setSettingsLoaded(true);
     }, []);
 
     useEffect(() => {
+        if (!settingsLoaded) return;
+
         const settings: GameSettings = {
             name,
             mode,
@@ -181,7 +190,17 @@ export default function App() {
         };
 
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    }, [name, mode, rounds, duration, reflectionTime, maxGuesses]);
+
+        console.log("[Settings] Saved:", settings);
+    }, [
+        settingsLoaded,
+        name,
+        mode,
+        rounds,
+        duration,
+        reflectionTime,
+        maxGuesses
+    ]);
 
     // --------------------------------------------------
     // Autocomplete
