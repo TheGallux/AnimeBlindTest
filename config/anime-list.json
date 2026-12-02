@@ -1213,7 +1213,9 @@
         ]
       },
       "Kakegurui": {
-        "alternative_names": [],
+        "alternative_names": [
+          "Gambling School"
+        ],
         "slugs": [
           "kakegurui"
         ]
@@ -1469,6 +1471,28 @@
         ],
         "slugs": [
           "hinomaru_zumou"
+        ]
+      },
+      "My Dress-Up Darling": {
+        "alternative_names": [
+          "Sono Bisque Doll wa Koi wo Suru",
+          "My Dress-Up Darling Season 2",
+          "Sono Bisque Doll wa Koi wo Suru Season 2"
+        ],
+        "slugs": [
+          "sono_bisque_doll_wa_koi_wo_suru",
+          "sono_bisque_doll_wa_koi_wo_suru_season_2"
+        ]
+      },
+      "Seirei Gensouki: Spirit Chronicles": {
+        "alternative_names": [
+          "Seirei Gensouki",
+          "Seirei Gensouki: Spirit Chronicles Season 2",
+          "Seirei Gensouki 2"
+        ],
+        "slugs": [
+          "seirei_gensouki",
+          "seirei_gensouki_2"
         ]
       }
     }
