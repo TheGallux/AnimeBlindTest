@@ -72,6 +72,9 @@ export default function App() {
     const [timeLeft, setTimeLeft] = useState(30);
     const [clipDuration, setClipDuration] = useState(10);
 
+    const [audioUnlocked, setAudioUnlocked] = useState(false);
+    const [audioNeedsGesture, setAudioNeedsGesture] = useState(false);
+
     // --------------------------------------------------
     // Derived values
     // --------------------------------------------------
@@ -83,6 +86,26 @@ export default function App() {
     const sortedPlayers = [...(room?.players ?? [])].sort(
         (a, b) => b.score - a.score
     );
+
+    const unlockAudio = async () => {
+        try {
+            if (!soundContextRef.current) {
+                soundContextRef.current = new AudioContext();
+            }
+
+            if (soundContextRef.current.state === "suspended") {
+                await soundContextRef.current.resume();
+            }
+
+            setAudioUnlocked(true);
+            console.log("[Audio] Successfully unlocked");
+            return true;
+        } catch (error) {
+            console.error("[Audio] Unlock failed:", error);
+            setAudioUnlocked(false);
+            return false;
+        }
+    };
 
     // --------------------------------------------------
     // Audio notification sounds
@@ -119,25 +142,6 @@ export default function App() {
         oscillator.start(now);
         oscillator.stop(now + 0.32);
     };
-
-    // Unlock browser audio after the first user interaction.
-    useEffect(() => {
-        const unlockAudio = () => {
-            if (!soundContextRef.current) {
-                soundContextRef.current = new AudioContext();
-            }
-
-            if (soundContextRef.current.state === "suspended") {
-                void soundContextRef.current.resume();
-            }
-        };
-
-        window.addEventListener("pointerdown", unlockAudio);
-
-        return () => {
-            window.removeEventListener("pointerdown", unlockAudio);
-        };
-    }, []);
 
     // --------------------------------------------------
     // Load and save settings
@@ -348,9 +352,13 @@ export default function App() {
             audio.src = url;
             audio.currentTime = 0;
 
-            void audio.play().catch(() => {
-                setNotice("Audio playback failed.");
-            });
+            void audio.play()
+                .then(() => setAudioNeedsGesture(false))
+                .catch(error => {
+                    console.error("[Audio] Replay failed:", error);
+                    setAudioNeedsGesture(true);
+                    setNotice("Click Play opening to start the audio.");
+                });
         });
 
         socket.on(
@@ -432,17 +440,26 @@ export default function App() {
     // --------------------------------------------------
 
     useEffect(() => {
-        if (!mediaUrl || !audioRef.current) return;
+        if (!mediaUrl || room?.phase !== "playing") return;
 
         const audio = audioRef.current;
+        if (!audio) return;
 
         audio.src = mediaUrl;
         audio.currentTime = 0;
 
-        void audio.play().catch(() => {
-            setNotice("Your browser blocked audio autoplay.");
-        });
-    }, [mediaUrl]);
+        void audio.play()
+            .then(() => {
+                setAudioNeedsGesture(false);
+                console.log("[Audio] Playback started");
+            })
+            .catch(error => {
+                console.error("[Audio] Playback failed:", error);
+
+                setAudioNeedsGesture(true);
+                setNotice("Click Play opening to enable music.");
+            });
+    }, [mediaUrl, room?.phase]);
 
     // --------------------------------------------------
     // Actions
@@ -453,6 +470,8 @@ export default function App() {
             setNotice("Choose a username first.");
             return;
         }
+
+        void unlockAudio();
 
         socketRef.current?.emit("room:create", {
             name: name.trim(),
@@ -469,6 +488,8 @@ export default function App() {
             setNotice("Choose a username first.");
             return;
         }
+
+        void unlockAudio();
 
         socketRef.current?.emit("room:join", {
             name: name.trim(),
@@ -919,6 +940,29 @@ export default function App() {
 
                                     <span>🔊</span>
                                 </div>
+
+                                {/* Fallback activate autoplay */}
+                                {audioNeedsGesture && room.phase === "playing" && (
+                                    <button
+                                        className="primary"
+                                        onClick={() => {
+                                            const audio = audioRef.current;
+                                            if (!audio) return;
+
+                                            void audio.play()
+                                                .then(() => {
+                                                    setAudioNeedsGesture(false);
+                                                    setNotice("");
+                                                })
+                                                .catch(error => {
+                                                    console.error("[Audio] Manual playback failed:", error);
+                                                    setNotice("Unable to play this opening.");
+                                                });
+                                        }}
+                                    >
+                                        ▶ Play opening
+                                    </button>
+                                )}
 
                                 {/* Host controls */}
                                 {isHost && room.phase === "playing" && (
