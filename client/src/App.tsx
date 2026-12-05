@@ -150,6 +150,18 @@ export default function App() {
     };
 
     // --------------------------------------------------
+    // Audio volume control
+    // --------------------------------------------------
+
+    useEffect(() => {
+        const audio = audioRef.current;
+
+        if (!audio) return;
+
+        audio.volume = volume;
+    }, [volume, mediaUrl, room?.phase]);
+
+    // --------------------------------------------------
     // Load and save settings
     // --------------------------------------------------
 
@@ -946,6 +958,7 @@ export default function App() {
                                   {/* Hidden audio player */}
                                   <audio
                                       ref={audioRef}
+                                      volume={volume}
                                       onTimeUpdate={event => {
                                           const audio = event.currentTarget;
 
