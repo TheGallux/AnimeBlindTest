@@ -1491,6 +1491,14 @@
           "seirei_gensouki",
           "seirei_gensouki_2"
         ]
+      },
+      "BLEND-S": {
+        "alternative_names": [
+          "Blend S"
+        ],
+        "slugs": [
+          "blend_s"
+        ]
       }
     }
   ]
