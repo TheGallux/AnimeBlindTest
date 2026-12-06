@@ -44,6 +44,7 @@ export default function App() {
     const socketRef = useRef<Socket | null>(null);
     const audioRef = useRef<HTMLAudioElement>(null);
     const soundContextRef = useRef<AudioContext | null>(null);
+    const guessInputRef = useRef<HTMLInputElement>(null);
 
     // --------------------------------------------------
     // State
@@ -381,6 +382,10 @@ export default function App() {
                 setTimeLeft(
                     Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
                 );
+
+                setTimeout(() => {
+                    guessInputRef.current?.focus();
+                }, 100);
             }
         );
 
@@ -397,12 +402,12 @@ export default function App() {
             audio.currentTime = 0;
 
             void audio.play()
-                .then(() => setAudioNeedsGesture(false))
-                .catch(error => {
-                    console.error("[Audio] Replay failed:", error);
-                    setAudioNeedsGesture(true);
-                    setNotice("Click Play opening to start the audio.");
-                });
+            .then(() => setAudioNeedsGesture(false))
+            .catch(error => {
+                console.error("[Audio] Replay failed:", error);
+                setAudioNeedsGesture(true);
+                setNotice("Click Play opening to start the audio.");
+            });
         });
 
         socket.on(
@@ -453,6 +458,11 @@ export default function App() {
                     setSuggestions([]);
                     setActiveSuggestion(-1);
                 }
+                else {
+                    setTimeout(() => {
+                        guessInputRef.current?.focus();
+                    }, 50);
+                }
             }
         );
 
@@ -499,16 +509,16 @@ export default function App() {
         audio.currentTime = 0;
 
         void audio.play()
-            .then(() => {
-                setAudioNeedsGesture(false);
-                console.log("[Audio] Playback started");
-            })
-            .catch(error => {
-                console.error("[Audio] Playback failed:", error);
+        .then(() => {
+            setAudioNeedsGesture(false);
+            console.log("[Audio] Playback started");
+        })
+        .catch(error => {
+            console.error("[Audio] Playback failed:", error);
 
-                setAudioNeedsGesture(true);
-                setNotice("Click Play opening to enable music.");
-            });
+            setAudioNeedsGesture(true);
+            setNotice("Click Play opening to enable music.");
+        });
     }, [mediaUrl, room?.phase]);
 
     // --------------------------------------------------
@@ -754,7 +764,7 @@ export default function App() {
                                     onChange={event =>
                                         setReflectionTime(
                                             Number(event.target.value)
-                                        )
+                                    )
                                     }
                                 >
                                     {[10, 15, 20, 30, 45, 60].map(seconds => (
@@ -776,7 +786,7 @@ export default function App() {
                                     onChange={event =>
                                         setMaxGuesses(
                                             Number(event.target.value)
-                                        )
+                                    )
                                     }
                                 >
                                     <option value={0}>Unlimited</option>
@@ -1038,6 +1048,7 @@ export default function App() {
                                               <input
                                                   type="text"
                                                   value={guess}
+                                                  ref={guessInputRef}
                                                   onChange={event =>
                                                       setGuess(event.target.value)
                                                   }
