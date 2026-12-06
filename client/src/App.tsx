@@ -522,6 +522,11 @@ export default function App() {
     }, [mediaUrl, room?.phase]);
 
     // --------------------------------------------------
+    // Autoselect
+    // --------------------------------------------------
+
+
+    // --------------------------------------------------
     // Actions
     // --------------------------------------------------
 
@@ -586,6 +591,31 @@ export default function App() {
     const nextRound = () => {
         socketRef.current?.emit("round:next");
     };
+
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Enter" || event.isComposing || event.repeat) {
+                return;
+            }
+
+            if (room?.phase === "between" && isHost) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (room.round >= room.totalRounds) {
+                    socketRef.current?.emit("game:show-leaderboard");
+                } else {
+                    socketRef.current?.emit("round:next");
+                }
+            }
+        };
+
+    window.addEventListener("keydown", handleKeyDown, true);
+
+    return () => {
+        window.removeEventListener("keydown", handleKeyDown, true);
+    };
+}, [room, isHost]);
 
     const restartGame = () => {
         socketRef.current?.emit("game:restart");
