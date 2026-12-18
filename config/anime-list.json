@@ -55,7 +55,8 @@
         "alternative_names": [
           "Naruto: Shippuden",
           "Naruto: Shippuuden",
-          "Boruto: Naruto Next Generations"
+          "Boruto: Naruto Next Generations",
+          "Boruto"
         ],
         "slugs": [
           "naruto",
@@ -998,9 +999,9 @@
           "komi_san_wa_comyushou_desu_2nd_season"
         ]
       },
-      "Hajime no Ippo: The Fighting!": {
+      "Hajime no Ippo": {
         "alternative_names": [
-          "Hajime no Ippo",
+          "Hajime no Ippo: The Fighting!",
           "Fighting Spirit: New Challenger",
           "Hajime no Ippo: New Challenger",
           "Fighting Spirit: Rising",
@@ -1498,6 +1499,14 @@
         ],
         "slugs": [
           "blend_s"
+        ]
+      },
+      "So I'm a Spider, So What?": {
+        "alternative_names": [
+          "Kumo Desu ga, Nani ka?"
+        ],
+        "slugs": [
+          "kumo_desu_ga_nani_ka"
         ]
       }
     }
