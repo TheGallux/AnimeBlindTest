@@ -2,17 +2,21 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5173,
-    allowedHosts: [".trycloudflare.com"],
-    proxy: {
-      "/socket.io": {
-        target: "http://localhost:3001",
-        ws: true,
-        changeOrigin: true,
-      },
+    plugins: [react()],
+    server: {
+        port: 5173,
+        allowedHosts: [".trycloudflare.com"],
+        proxy: {
+            "/socket.io": {
+                target: "http://localhost:3001",
+                ws: true,
+                changeOrigin: true,
+            },
+            "/media": {
+                target: "http://localhost:3001",
+                changeOrigin: true
+            },
+        },
     },
-  },
 });
 

@@ -8,12 +8,15 @@ type Player = {
     connected: boolean;
     guessed: boolean;
     guessesUsed: number;
+    ready: boolean;
 };
 
 type Room = {
     code: string;
     hostId: string;
-    phase: "lobby" | "between" | "playing" | "finished";
+    phase: "lobby" | "loading" | "between" | "playing" | "finished";
+    canLaunch: boolean;
+    nextId: string | null;
     mode: "first" | "everyone";
     totalRounds: number;
     duration: number;
@@ -21,6 +24,12 @@ type Room = {
     deadline?: number;
     players: Player[];
     maxGuesses: number;
+};
+
+type ClipState = {
+    url: string;
+    status: "loading" | "ready" | "error";
+    progress: number;
 };
 
 type GameSettings = {
@@ -46,6 +55,12 @@ export default function App() {
     const soundContextRef = useRef<AudioContext | null>(null);
     const guessInputRef = useRef<HTMLInputElement>(null);
 
+    // Downloaded clips waiting to be played: clip id -> object URL.
+    const pendingMediaRef = useRef<Map<string, string>>(new Map());
+    // Clip ids currently being downloaded (avoids duplicate downloads).
+    const inflightRef = useRef<Set<string>>(new Set());
+    const currentMediaRef = useRef<string | null>(null);
+
     // --------------------------------------------------
     // State
     // --------------------------------------------------
@@ -58,10 +73,10 @@ export default function App() {
     const [isHost, setIsHost] = useState(false);
 
     const [mode, setMode] = useState<"first" | "everyone">("first");
-    const [rounds, setRounds] = useState(10);
-    const [duration, setDuration] = useState(10);
+    const [rounds, setRounds] = useState(50);
+    const [duration, setDuration] = useState(30);
     const [reflectionTime, setReflectionTime] = useState(30);
-    const [maxGuesses, setMaxGuesses] = useState(0);
+    const [maxGuesses, setMaxGuesses] = useState(1);
 
     const [guess, setGuess] = useState("");
     const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -82,6 +97,8 @@ export default function App() {
     const [audioUnlocked, setAudioUnlocked] = useState(false);
     const [audioNeedsGesture, setAudioNeedsGesture] = useState(false);
 
+    const [clips, setClips] = useState<Record<string, ClipState>>({});
+
     // --------------------------------------------------
     // Derived values
     // --------------------------------------------------
@@ -93,6 +110,14 @@ export default function App() {
     const sortedPlayers = [...(room?.players ?? [])].sort(
         (a, b) => b.score - a.score
     );
+
+    const connectedPlayers = room?.players.filter(p => p.connected) ?? [];
+    const readyCount = connectedPlayers.filter(p => p.ready).length;
+    const isFinalBetween =
+        room?.phase === "between" && room.round >= room.totalRounds;
+    const preparingNext = room?.phase === "loading" ||
+        (room?.phase === "between" && !isFinalBetween);
+    const nextClip = room?.nextId ? clips[room.nextId] : undefined;
 
     const unlockAudio = async () => {
         try {
@@ -286,6 +311,80 @@ export default function App() {
     };
 
     // --------------------------------------------------
+    // Clip preloading
+    // --------------------------------------------------
+
+    const preloadMedia = async (url: string, id: string, attempt = 1) => {
+        // Already downloaded (e.g. after a socket reconnect): just confirm it.
+        if (pendingMediaRef.current.has(id)) {
+            socketRef.current?.emit("media:ready", { id });
+            return;
+        }
+
+        // Already downloading: don't start a second download.
+        if (inflightRef.current.has(id)) return;
+
+        inflightRef.current.add(id);
+
+        const update = (patch: Partial<ClipState>) =>
+            setClips(c => ({
+                ...c,
+                [id]: { url, status: "loading", progress: 0, ...c[id], ...patch }
+            }));
+
+        update({ status: "loading", progress: 0 });
+
+        try {
+            const response = await fetch(url);
+
+            if (!response.ok || !response.body) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const total = Number(response.headers.get("content-length")) || 0;
+            const reader = response.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let received = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                chunks.push(value);
+                received += value.length;
+
+                if (total) {
+                    update({ progress: Math.round((received / total) * 100) });
+                }
+            }
+
+            const blob = new Blob(chunks as BlobPart[], {
+                type: response.headers.get("content-type") || "audio/mpeg"
+            });
+
+            pendingMediaRef.current.set(id, URL.createObjectURL(blob));
+
+            update({ status: "ready", progress: 100 });
+            socketRef.current?.emit("media:ready", { id });
+        } catch (error) {
+            console.error(`[Preload] Failed (attempt ${attempt}):`, error);
+
+            if (attempt < 3) {
+                setTimeout(() => void preloadMedia(url, id, attempt + 1), 1500 * attempt);
+            } else {
+                update({ status: "error" });
+            }
+        } finally {
+            inflightRef.current.delete(id);
+        }
+    };
+
+    const retryPreload = (id: string) => {
+        const clip = clips[id];
+        if (clip) void preloadMedia(clip.url, id);
+    };
+
+    // --------------------------------------------------
     // Socket.IO connection
     // --------------------------------------------------
 
@@ -389,16 +488,38 @@ export default function App() {
             }
         );
 
-        socket.on("media:play", ({ url }: { url: string }) => {
-            setMediaUrl(url);
+        socket.on("media:preload", ({ url, id }: { url: string; id: string }) => {
+            void preloadMedia(url, id);
         });
 
-        socket.on("media:replay", ({ url }: { url: string }) => {
-            const audio = audioRef.current;
+        socket.on("media:play", ({ id }: { id: string }) => {
+            const objectUrl = pendingMediaRef.current.get(id);
 
+            if (!objectUrl) {
+                setNotice("The opening wasn't downloaded. Leave and rejoin the room.");
+                return;
+            }
+
+            pendingMediaRef.current.delete(id);
+
+            if (currentMediaRef.current) {
+                URL.revokeObjectURL(currentMediaRef.current);
+            }
+
+            currentMediaRef.current = objectUrl;
+
+            setClips(c => {
+                const { [id]: _removed, ...rest } = c;
+                return rest;
+            });
+
+            setMediaUrl(objectUrl);
+        });
+
+        socket.on("media:replay", () => {
+            const audio = audioRef.current;
             if (!audio) return;
 
-            audio.src = url;
             audio.currentTime = 0;
 
             void audio.play()
@@ -522,11 +643,6 @@ export default function App() {
     }, [mediaUrl, room?.phase]);
 
     // --------------------------------------------------
-    // Autoselect
-    // --------------------------------------------------
-
-
-    // --------------------------------------------------
     // Actions
     // --------------------------------------------------
 
@@ -598,24 +714,27 @@ export default function App() {
                 return;
             }
 
-            if (room?.phase === "between" && isHost) {
+            if (
+                (room?.phase === "between" || room?.phase === "loading") &&
+                isHost
+            ) {
                 event.preventDefault();
                 event.stopPropagation();
 
-                if (room.round >= room.totalRounds) {
+                if (room.phase === "between" && room.round >= room.totalRounds) {
                     socketRef.current?.emit("game:show-leaderboard");
-                } else {
+                } else if (room.canLaunch) {
                     socketRef.current?.emit("round:next");
                 }
             }
         };
 
-    window.addEventListener("keydown", handleKeyDown, true);
+        window.addEventListener("keydown", handleKeyDown, true);
 
-    return () => {
-        window.removeEventListener("keydown", handleKeyDown, true);
-    };
-}, [room, isHost]);
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown, true);
+        };
+    }, [room, isHost]);
 
     const restartGame = () => {
         socketRef.current?.emit("game:restart");
@@ -962,6 +1081,7 @@ export default function App() {
 
                     {/* ACTIVE GAME */}
                     {(room.phase === "playing" ||
+                      room.phase === "loading" ||
                       room.phase === "between") && (
                           <div className="playgrid">
                               <div className="panel stage">
@@ -969,7 +1089,9 @@ export default function App() {
                                       <span className="eyebrow">
                                           {room.phase === "playing"
                                               ? "NOW PLAYING"
-                                              : "ROUND COMPLETE"}
+                                              : room.phase === "loading"
+                                                  ? "GET READY"
+                                                  : "ROUND COMPLETE"}
                                       </span>
 
                                       <span className="timer">
@@ -986,7 +1108,9 @@ export default function App() {
                                   <h2>
                                       {room.phase === "playing"
                                           ? "Name that anime!"
-                                          : "Nice round."}
+                                          : room.phase === "loading"
+                                              ? "Downloading the opening..."
+                                              : "Nice round."}
                                   </h2>
 
                                   <p>
@@ -1193,23 +1317,54 @@ export default function App() {
                                       </div>
                                   )}
 
+                                  {/* Preload status */}
+                                  {preparingNext && (
+                                      <div className="preload">
+                                          <small>
+                                              {nextClip?.status === "loading"
+                                                  ? `Downloading opening... ${nextClip.progress}%`
+                                                  : nextClip?.status === "ready"
+                                                      ? "✓ Opening downloaded"
+                                                      : nextClip?.status === "error"
+                                                          ? "Download failed"
+                                                          : "Preparing opening..."}
+                                          </small>
+
+                                          <p>{readyCount} / {connectedPlayers.length} players ready</p>
+
+                                          {nextClip?.status === "error" && room.nextId && (
+                                              <button
+                                                  className="secondary"
+                                                  onClick={() => retryPreload(room.nextId!)}
+                                              >
+                                                  Retry download
+                                              </button>
+                                          )}
+                                      </div>
+                                  )}
+
                                   {notice && <p className="notice">{notice}</p>}
 
                                   {/* Host next round button */}
-                                  {isHost && room.phase === "between" && (
+                                  {isHost && (room.phase === "between" || room.phase === "loading") && (
                                       <button
                                           className="primary next"
+                                          disabled={!isFinalBetween && !room.canLaunch}
                                           onClick={() => {
-                                              if (room.round >= room.totalRounds) {
+                                              if (isFinalBetween) {
                                                   socketRef.current?.emit("game:show-leaderboard");
                                               } else {
                                                   nextRound();
                                               }
                                           }}
                                       >
-                                          {room.round >= room.totalRounds
+                                          {isFinalBetween
                                               ? "Show leaderboard 🏆"
-                                              : "Next round →"}
+                                              : !room.canLaunch
+                                                  ? `Waiting for downloads (${readyCount}/${connectedPlayers.length})`
+                                                  : room.phase === "loading"
+                                                      ? "Start round →"
+                                                      : "Next round →"}
                                       </button>
                                   )}
                               </div>
@@ -1255,9 +1410,10 @@ export default function App() {
                                               <small>
                                                   {!player.connected
                                                       ? "DISCONNECTED"
-                                                      : player.guessed &&
-                                                          room.phase === "playing"
-                                                              ? "GUESSED"
+                                                      : player.guessed && room.phase === "playing"
+                                                          ? "GUESSED"
+                                                          : preparingNext && !player.ready
+                                                              ? "DOWNLOADING"
                                                               : "CONNECTED"}
                                               </small>
 
@@ -1267,8 +1423,7 @@ export default function App() {
                                                           {Math.max(
                                                               0,
                                                               room.maxGuesses -
-                                                                  (player.guessesUsed ??
-                                                                   0)
+                                                                  (player.guessesUsed ?? 0)
                                                           )}{" "}
                                                           guesses left
                                                       </small>

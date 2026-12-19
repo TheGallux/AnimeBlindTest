@@ -3,16 +3,21 @@ import cors from "cors";
 import { createServer } from "http";
 import { Server, Socket } from "socket.io";
 import { randomUUID, randomBytes } from "node:crypto";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Readable } from "node:stream";
+
+// How many upcoming clips are prepared in advance.
+const PRELOAD_AHEAD = 3;
 
 // ============================================================
 // TYPES
 // ============================================================
 
 type Mode = "first" | "everyone";
-type Phase = "lobby" | "between" | "playing" | "finished";
+type Phase = "lobby" | "loading" | "between" | "playing" | "finished";
 
 type Player = {
     id: string;
@@ -57,6 +62,13 @@ type AppConfig = {
     anime: AnimeConfig[];
 };
 
+type QueuedClip = {
+    token: string;
+    theme: Theme;
+    promise: Promise<{ buffer: Buffer; type: string }>;
+    ready: Set<string>;
+};
+
 type Room = {
     code: string;
     hostId: string;
@@ -76,6 +88,8 @@ type Room = {
     maxGuesses: number;
     usedFranchises: Set<string>;
     roundWinners: string[];
+    queue: QueuedClip[];
+    preparing: boolean;
 };
 
 // ============================================================
@@ -141,7 +155,7 @@ function loadAnimeCache() {
             if (
                 data &&
                 typeof data === "object" &&
-            Array.isArray((data as AnimeData).themes)
+                Array.isArray((data as AnimeData).themes)
             ) {
                 cache.set(slug, data as AnimeData);
             }
@@ -236,7 +250,7 @@ try {
                 alternative_names: Array.isArray(configEntry.alternative_names)
                     ? configEntry.alternative_names
                     : [],
-                    slugs: configEntry.slugs
+                slugs: configEntry.slugs
             };
         }
     }
@@ -297,9 +311,9 @@ function createPlayer(name: string, socketId: string): Player {
 
 function normalizeAnswer(value: string): string {
     return value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function levenshteinDistance(a: string, b: string): number {
@@ -375,10 +389,10 @@ function getAnimeSuggestions(input: string): string[] {
     );
 
     return results
-    .filter(result => Number.isFinite(result.score))
-    .sort((a, b) => a.score - b.score)
-    .slice(0, 5)
-    .map(result => result.franchise);
+        .filter(result => Number.isFinite(result.score))
+        .sort((a, b) => a.score - b.score)
+        .slice(0, 5)
+        .map(result => result.franchise);
 }
 
 function isCorrectAnswer(
@@ -407,6 +421,18 @@ function isCorrectAnswer(
 const roomCode = () =>
     Math.random().toString(36).slice(2, 8).toUpperCase();
 
+function allReady(r: Room): boolean {
+    const clip = r.queue[0];
+    if (!clip) return false;
+
+    const connected = [...r.players.values()].filter(p => p.connected);
+
+    return (
+        connected.length > 0 &&
+        connected.every(p => clip.ready.has(p.id))
+    );
+}
+
 const publicRoom = (r: Room) => ({
     code: r.code,
     hostId: r.hostId,
@@ -417,6 +443,8 @@ const publicRoom = (r: Room) => ({
     round: r.round,
     deadline: r.deadline,
     maxGuesses: r.maxGuesses,
+    canLaunch: allReady(r),
+    nextId: r.queue[0]?.token ?? null,
 
     players: [...r.players.values()].map(p => ({
         id: p.id,
@@ -424,7 +452,8 @@ const publicRoom = (r: Room) => ({
         score: p.score,
         connected: p.connected,
         guessed: p.guessed,
-        guessesUsed: p.guessesUsed
+        guessesUsed: p.guessesUsed,
+        ready: r.queue[0]?.ready.has(p.id) ?? false
     }))
 });
 
@@ -531,13 +560,13 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                         ? retryAfter * 1000
                         : 3000 * attempt;
 
-                        console.warn(
-                            `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
-                                `Retrying in ${delay / 1000}s...`
-                        );
+                console.warn(
+                    `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
+                        `Retrying in ${delay / 1000}s...`
+                );
 
-                        await sleep(delay);
-                        continue;
+                await sleep(delay);
+                continue;
             }
 
             if (!response.ok) {
@@ -551,8 +580,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
             if (json.errors?.length) {
                 throw new Error(
                     json.errors
-                    .map((e: any) => e.message)
-                    .join("; ")
+                        .map((e: any) => e.message)
+                        .join("; ")
                 );
             }
 
@@ -591,37 +620,34 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                     continue;
                 }
 
-                const videos = (
-                    theme.animethemeentries ?? []
-                )
-                .flatMap((entry: any) =>
-                         entry.videos?.nodes ?? []
-                        )
-                        .filter((video: any) => video.link);
+                const videos = (theme.animethemeentries ?? [])
+                    .flatMap((entry: any) => entry.videos?.nodes ?? [])
+                    .filter((video: any) => video.link);
 
-                        if (videos.length === 0) {
-                            continue;
-                        }
+                if (videos.length === 0) {
+                    continue;
+                }
 
-                        // Prefer the highest resolution.
-                        const video = [...videos].sort(
-                            (a: any, b: any) =>
-                                (b.resolution ?? 0) -
-                                (a.resolution ?? 0)
-                        )[0];
+                // Prefer the highest resolution.
+                const video = [...videos].sort(
+                    (a: any, b: any) =>
+                        (b.resolution ?? 0) -
+                        (a.resolution ?? 0)
+                )[0];
 
-                        themes.push({
-                            anime: animeName,
-                            animeSlug: slug,
-                            franchise: "",
-                            title:
-                                theme.song?.title?.romaji ||
-                                theme.song?.title?.native ||
-                                `Opening ${theme.sequence ?? ""}`,
-                            artist: "",
-                            url: video.link,
-                            start: 0
-                        });
+                themes.push({
+                    anime: animeName,
+                    animeSlug: slug,
+                    franchise: "",
+                    title:
+                        theme.song?.title?.romaji ||
+                        theme.song?.title?.native ||
+                        `Opening ${theme.sequence ?? ""}`,
+                    artist: "",
+                    url: video.link,
+                    start: 0,
+                    imageUrl
+                });
             }
 
             const result: AnimeData = {
@@ -671,12 +697,12 @@ async function preloadAnime() {
     const allSlugs = [
         ...new Set(
             entries.flatMap(([, entry]) =>
-                            entry.slugs.filter(
-                                slug =>
-                                    typeof slug === "string" &&
-                                    slug.trim().length > 0
+                entry.slugs.filter(
+                    slug =>
+                        typeof slug === "string" &&
+                        slug.trim().length > 0
+                )
             )
-                           )
         )
     ];
 
@@ -754,8 +780,8 @@ async function preloadAnime() {
     }
 
     const playable = [...franchiseThemes.values()]
-    .filter(themes => themes.length > 0)
-    .length;
+        .filter(themes => themes.length > 0)
+        .length;
 
     animeReady = true;
 
@@ -779,7 +805,7 @@ async function chooseTheme(r: Room): Promise<Theme> {
 
     // Only franchises with playable openings.
     const playableFranchises = [...franchiseThemes.entries()]
-    .filter(([, themes]) => themes.length > 0);
+        .filter(([, themes]) => themes.length > 0);
 
     if (playableFranchises.length === 0) {
         throw new Error("No playable franchises found.");
@@ -828,6 +854,156 @@ async function chooseTheme(r: Room): Promise<Theme> {
 }
 
 // ============================================================
+// MEDIA CLIPS (ffmpeg) AND PRELOAD QUEUE
+// ============================================================
+
+async function runFfmpeg(
+    url: string,
+    seconds: number,
+    start: number
+): Promise<{ buffer: Buffer; type: string }> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+
+    try {
+        const response = await fetch(url, {
+            headers: { "User-Agent": "Mozilla/5.0" },
+            signal: controller.signal
+        });
+
+        if (!response.ok || !response.body) {
+            throw new Error(`Source HTTP ${response.status}`);
+        }
+
+        return await new Promise((resolve, reject) => {
+            const ffmpeg = spawn("ffmpeg", [
+                "-v", "error",
+                "-i", "pipe:0",
+                "-ss", String(start),
+                "-t", String(seconds),
+                "-vn",
+                "-c:a", "libmp3lame",
+                "-b:a", "128k",
+                "-f", "mp3",
+                "pipe:1"
+            ]);
+
+            const chunks: Buffer[] = [];
+            let stderr = "";
+
+            controller.signal.addEventListener("abort", () =>
+                ffmpeg.kill("SIGKILL")
+            );
+
+            ffmpeg.stdout.on("data", chunk => chunks.push(chunk));
+            ffmpeg.stderr.on("data", chunk => { stderr += chunk; });
+            ffmpeg.stdin.on("error", () => {}); // ffmpeg closes stdin early: expected
+
+            ffmpeg.on("error", reject);
+
+            ffmpeg.on("close", code => {
+                if (code === 0 && chunks.length > 0) {
+                    resolve({ buffer: Buffer.concat(chunks), type: "audio/mpeg" });
+                } else {
+                    reject(new Error(`ffmpeg exited with ${code}: ${stderr}`));
+                }
+
+                controller.abort(); // stop downloading the rest of the file
+            });
+
+            Readable.fromWeb(response.body as any)
+                .on("error", () => {})
+                .pipe(ffmpeg.stdin);
+        });
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+// Only one clip is prepared at a time, so the CDN never sees parallel requests.
+let mediaChain: Promise<unknown> = Promise.resolve();
+
+function limited<T>(job: () => Promise<T>): Promise<T> {
+    const run = mediaChain.then(job, job);
+    mediaChain = run.catch(() => {});
+    return run;
+}
+
+function fetchMedia(
+    url: string,
+    seconds: number,
+    start: number
+): Promise<{ buffer: Buffer; type: string }> {
+    return limited(async () => {
+        let lastError: unknown;
+
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                return await runFfmpeg(url, seconds, start);
+            } catch (e) {
+                lastError = e;
+
+                console.warn(
+                    `[Media] Attempt ${attempt}/3 failed for ${url}: ` +
+                        String(e).slice(0, 300)
+                );
+
+                await sleep(1500 * attempt);
+            }
+        }
+
+        throw lastError;
+    });
+}
+
+function sendPreload(socket: Socket, r: Room) {
+    for (const clip of r.queue) {
+        socket.emit("media:preload", {
+            id: clip.token,
+            url: `/media/${r.code}/${clip.token}`
+        });
+    }
+}
+
+async function fillQueue(r: Room) {
+    if (r.preparing) return;
+
+    r.preparing = true;
+
+    try {
+        // Never prepare more clips than there are rounds left.
+        while (
+            r.queue.length < PRELOAD_AHEAD &&
+            r.round + r.queue.length < r.totalRounds
+        ) {
+            const theme = await chooseTheme(r);
+            const token = randomBytes(16).toString("hex");
+
+            const promise = fetchMedia(theme.url, r.duration, theme.start);
+            promise.catch(() => {});
+            await sleep(500);
+
+            r.lastAnime = theme.franchise;
+            r.queue.push({ token, theme, promise, ready: new Set() });
+
+            io.to(r.code).emit("media:preload", {
+                id: token,
+                url: `/media/${r.code}/${token}`
+            });
+
+            emitRoom(r);
+
+            // Prepare one clip at a time so the soonest one finishes first.
+            await promise.catch(() => {});
+        }
+    } catch (e) {
+        errorForRoom(r, String(e));
+    } finally {
+        r.preparing = false;
+    }
+}
+
+// ============================================================
 // GAME LOGIC
 // ============================================================
 
@@ -865,69 +1041,53 @@ function everyoneIsOutOfGuesses(r: Room): boolean {
 
     return (
         connectedPlayers.length > 0 &&
-            connectedPlayers.every(
-                player =>
-                    player.guessed ||
-                    (r.maxGuesses > 0 &&
-                     player.guessesUsed >= r.maxGuesses)
+        connectedPlayers.every(
+            player =>
+                player.guessed ||
+                (r.maxGuesses > 0 &&
+                    player.guessesUsed >= r.maxGuesses)
         )
     );
 }
 
-async function startRound(r: Room) {
-    if (
-        r.phase === "playing" ||
-        r.phase === "finished"
-    ) {
-        return;
+function startRound(r: Room) {
+    if (r.phase === "playing" || r.phase === "finished") return;
+
+    const clip = r.queue.shift();
+    if (!clip) return;
+
+    r.theme = clip.theme;
+
+    r.round++;
+    r.answers = {};
+    r.roundWinners = [];
+
+    for (const p of r.players.values()) {
+        p.guessed = false;
+        p.guessesUsed = 0;
     }
 
-    try {
-        r.theme = await chooseTheme(r);
+    r.phase = "playing";
+    r.deadline = Date.now() + r.reflectionTime * 1000;
 
-        r.lastAnime = r.theme.franchise;
+    io.to(r.code).emit("round:started", {
+        round: r.round,
+        totalRounds: r.totalRounds,
+        mode: r.mode,
+        duration: r.duration,
+        deadline: r.deadline
+    });
 
-        r.round++;
-        r.answers = {};
-        r.roundWinners = [];
+    io.to(r.code).emit("media:play", {
+        id: clip.token,
+        duration: r.duration
+    });
 
-        for (const p of r.players.values()) {
-            p.guessed = false;
-            p.guessesUsed = 0;
-        }
+    r.timer = setTimeout(() => finishRound(r), r.reflectionTime * 1000);
 
-        r.phase = "playing";
-        r.deadline = Date.now() + r.reflectionTime * 1000;
+    emitRoom(r);
 
-        io.to(r.code).emit("round:started", {
-            round: r.round,
-            totalRounds: r.totalRounds,
-            mode: r.mode,
-            duration: r.duration,
-            deadline: r.deadline
-        });
-
-        // Media URL is sent only while the round is playing.
-        io.to(r.code).emit("media:play", {
-            url: r.theme.url,
-            start: r.theme.start,
-            duration: r.duration
-        });
-
-        r.timer = setTimeout(
-            () => finishRound(r),
-            r.reflectionTime * 1000
-        );
-
-        emitRoom(r);
-
-    } catch (e) {
-        r.phase = "between";
-
-        errorForRoom(r, String(e));
-
-        emitRoom(r);
-    }
+    void fillQueue(r); // prepare upcoming clips while this round plays
 }
 
 function getRoom(socket: Socket): Room | undefined {
@@ -957,8 +1117,8 @@ io.on("connection", socket => {
         ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses }: any) => {
 
             const clean = String(name || "")
-            .trim()
-            .slice(0, 20);
+                .trim()
+                .slice(0, 20);
 
             if (!clean) {
                 return error(socket, "Enter a username.");
@@ -981,28 +1141,30 @@ io.on("connection", socket => {
                     ? "everyone"
                     : "first",
 
-                    totalRounds: Math.max(
-                        1,
-                        Math.min(50, Number(totalRounds) || 10)
-                    ),
+                totalRounds: Math.max(
+                    1,
+                    Math.min(50, Number(totalRounds) || 10)
+                ),
 
-                    duration: Math.max(
-                        1,
-                        Math.min(60, Number(duration) || 10)
-                    ),
+                duration: Math.max(
+                    1,
+                    Math.min(60, Number(duration) || 10)
+                ),
 
-                    round: 0,
-                    used: new Set(),
-                    answers: {},
+                round: 0,
+                used: new Set(),
+                answers: {},
 
-                    reflectionTime: Math.min(
-                        60,
-                        Math.max(10, Number(reflectionTime) || 30)
-                    ),
+                reflectionTime: Math.min(
+                    60,
+                    Math.max(10, Number(reflectionTime) || 30)
+                ),
 
-                    maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
-                    usedFranchises: new Set(),
-                    roundWinners: [],
+                maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
+                usedFranchises: new Set(),
+                roundWinners: [],
+                queue: [],
+                preparing: false,
             };
 
             r.players.set(host.id, host);
@@ -1018,6 +1180,8 @@ io.on("connection", socket => {
             });
 
             emitRoom(r);
+
+            if (animeReady) void fillQueue(r); // first opening is ready before Start
         }
     );
 
@@ -1034,8 +1198,8 @@ io.on("connection", socket => {
             );
 
             const clean = String(name || "")
-            .trim()
-            .slice(0, 20);
+                .trim()
+                .slice(0, 20);
 
             if (!r) {
                 return error(socket, "Room not found.");
@@ -1047,7 +1211,8 @@ io.on("connection", socket => {
 
             if (
                 r.phase !== "lobby" &&
-                r.phase !== "between"
+                r.phase !== "between" &&
+                r.phase !== "loading"
             ) {
                 return error(
                     socket,
@@ -1071,9 +1236,30 @@ io.on("connection", socket => {
                 reconnectToken: player.reconnectToken
             });
 
+            sendPreload(socket, r);
             emitRoom(r);
         }
     );
+
+    // --------------------------------------------------------
+    // MEDIA READY (client finished downloading a clip)
+    // --------------------------------------------------------
+
+    socket.on("media:ready", ({ id }: { id: string }) => {
+        const r = getRoom(socket);
+        if (!r) return;
+
+        const clip = r.queue.find(c => c.token === id);
+        if (!clip) return;
+
+        const p = [...r.players.values()].find(
+            pl => pl.socketId === socket.id
+        );
+        if (!p) return;
+
+        clip.ready.add(p.id);
+        emitRoom(r);
+    });
 
     // --------------------------------------------------------
     // START GAME
@@ -1110,7 +1296,9 @@ io.on("connection", socket => {
             );
         }
 
-        void startRound(r);
+        r.phase = "loading";
+        emitRoom(r);
+        void fillQueue(r); // no-op if the queue is already filled
     });
 
     // --------------------------------------------------------
@@ -1124,16 +1312,25 @@ io.on("connection", socket => {
             return error(socket, "Only the host can start the next round.");
         }
 
-        if (r.phase !== "between") {
+        if (r.phase !== "between" && r.phase !== "loading") {
             return error(socket, "The round is not ready to advance.");
         }
 
         // The final leaderboard has its own separate event.
-        if (r.round >= r.totalRounds) {
+        if (r.phase === "between" && r.round >= r.totalRounds) {
             return error(socket, "The final round is complete. Show the leaderboard instead.");
         }
 
-        void startRound(r);
+        if (r.queue.length === 0) {
+            void fillQueue(r); // retry if a previous attempt failed
+            return error(socket, "Preparing the next opening, try again in a moment.");
+        }
+
+        if (!allReady(r)) {
+            return error(socket, "Waiting for everyone to finish downloading.");
+        }
+
+        startRound(r);
     });
 
     // --------------------------------------------------------
@@ -1184,8 +1381,6 @@ io.on("connection", socket => {
         }
 
         io.to(r.code).emit("media:replay", {
-            url: r.theme.url,
-            start: r.theme.start,
             duration: r.duration
         });
     });
@@ -1213,8 +1408,8 @@ io.on("connection", socket => {
             }
 
             const value = String(guess || "")
-            .trim()
-            .slice(0, 100);
+                .trim()
+                .slice(0, 100);
 
             if (!value) {
                 return;
@@ -1313,7 +1508,7 @@ io.on("connection", socket => {
             if (
                 current &&
                 !current.connected &&
-            current.socketId === socket.id
+                current.socketId === socket.id
             ) {
                 r.players.delete(player.id);
 
@@ -1388,6 +1583,7 @@ io.on("connection", socket => {
         r.deadline = undefined;
         r.answers = {};
         r.roundWinners = [];
+        r.queue = [];
 
         for (const p of r.players.values()) {
             p.score = 0;
@@ -1397,6 +1593,8 @@ io.on("connection", socket => {
 
         io.to(r.code).emit("game:restarted");
         emitRoom(r);
+
+        void fillQueue(r);
     });
 
     // --------------------------------------------------------
@@ -1455,6 +1653,9 @@ io.on("connection", socket => {
             player.socketId = socket.id;
             player.connected = true;
 
+            // A reload loses downloaded clips: the client re-confirms them.
+            for (const clip of r.queue) clip.ready.delete(player.id);
+
             socket.join(r.code);
 
             socket.emit("room:joined", {
@@ -1463,6 +1664,7 @@ io.on("connection", socket => {
                 reconnectToken: player.reconnectToken
             });
 
+            sendPreload(socket, r);
             emitRoom(r);
 
             console.log(
@@ -1470,6 +1672,33 @@ io.on("connection", socket => {
             );
         }
     );
+});
+
+// ============================================================
+// MEDIA ROUTE
+// ============================================================
+
+app.get("/media/:code/:token", async (req, res) => {
+    const r = rooms.get(req.params.code.toUpperCase());
+    const clip = r?.queue.find(c => c.token === req.params.token);
+
+    if (!r || !clip) {
+        return res.status(404).end();
+    }
+
+    try {
+        const { buffer, type } = await clip.promise;
+
+        res.setHeader("Content-Type", type);
+        res.setHeader("Content-Length", buffer.length);
+        res.setHeader("Cache-Control", "no-store");
+        res.end(buffer);
+    } catch {
+        // Let the client's "Retry download" trigger a fresh attempt.
+        clip.promise = fetchMedia(clip.theme.url, r.duration, clip.theme.start);
+        clip.promise.catch(() => {});
+        res.status(502).end();
+    }
 });
 
 // ============================================================
