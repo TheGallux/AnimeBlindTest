@@ -155,7 +155,7 @@ function loadAnimeCache() {
             if (
                 data &&
                 typeof data === "object" &&
-                Array.isArray((data as AnimeData).themes)
+            Array.isArray((data as AnimeData).themes)
             ) {
                 cache.set(slug, data as AnimeData);
             }
@@ -250,7 +250,7 @@ try {
                 alternative_names: Array.isArray(configEntry.alternative_names)
                     ? configEntry.alternative_names
                     : [],
-                slugs: configEntry.slugs
+                    slugs: configEntry.slugs
             };
         }
     }
@@ -311,88 +311,127 @@ function createPlayer(name: string, socketId: string): Player {
 
 function normalizeAnswer(value: string): string {
     return value
-        .normalize("NFKC")
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]/gu, "");
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-function levenshteinDistance(a: string, b: string): number {
-    const matrix = Array.from(
-        { length: a.length + 1 },
-        () => new Array(b.length + 1).fill(0)
-    );
+function tokenize(value: string): string[] {
+    return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+}
 
-    for (let i = 0; i <= a.length; i++) {
-        matrix[i][0] = i;
-    }
+// Smallest edit distance between `query` and ANY substring of `text`.
+function approxSubstringDistance(query: string, text: string): number {
+    let prev: number[] = new Array(text.length + 1).fill(0);
 
-    for (let j = 0; j <= b.length; j++) {
-        matrix[0][j] = j;
-    }
+    for (let i = 1; i <= query.length; i++) {
+        const curr: number[] = [i];
 
-    for (let i = 1; i <= a.length; i++) {
-        for (let j = 1; j <= b.length; j++) {
-            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        for (let j = 1; j <= text.length; j++) {
+            const cost = query[i - 1] === text[j - 1] ? 0 : 1;
 
-            matrix[i][j] = Math.min(
-                matrix[i - 1][j] + 1,
-                matrix[i][j - 1] + 1,
-                matrix[i - 1][j - 1] + cost
+            curr[j] = Math.min(
+                prev[j] + 1,
+                curr[j - 1] + 1,
+                prev[j - 1] + cost
             );
         }
+
+        prev = curr;
     }
 
-    return matrix[a.length][b.length];
+    return Math.min(...prev);
+}
+
+// Every query word must be the start of a different title word.
+function wordPrefixMatch(queryTokens: string[], nameTokens: string[]): boolean {
+    const used = new Set<number>();
+
+    return queryTokens.every(q => {
+        const index = nameTokens.findIndex(
+            (t, i) => !used.has(i) && t.startsWith(q)
+        );
+
+        if (index === -1) return false;
+
+        used.add(index);
+        return true;
+    });
 }
 
 function getAnimeSuggestions(input: string): string[] {
-    const query = normalizeAnswer(input);
+    const queryTokens = tokenize(input);
+    const query = queryTokens.join("");
 
     if (query.length < 3) {
         return [];
     }
 
-    const results = Object.entries(animeConfig).map(
-        ([franchise, entry]) => {
-            const names = [
-                franchise,
-                ...entry.alternative_names
-            ];
+    // Loose cap so pure gibberish doesn't return 5 random titles.
+    // Remove this line (and the check below) to always show 5.
+    const maxDistance = Math.ceil(query.length / 2);
 
-            let bestScore = Infinity;
+    const results: {
+        franchise: string;
+        distance: number;
+        rank: number;
+        length: number;
+    }[] = [];
 
-            for (const name of names) {
-                const normalized = normalizeAnswer(name);
+    for (const [franchise, entry] of Object.entries(animeConfig)) {
+        let best:
+            | { distance: number; rank: number; length: number }
+        | undefined;
 
-                if (!normalized) continue;
+        for (const name of [franchise, ...entry.alternative_names]) {
+            const nameTokens = tokenize(name);
+            const compact = nameTokens.join("");
 
-                let score: number;
+            if (!compact) continue;
 
-                if (normalized.startsWith(query)) {
-                    // Exact beginning of a name gets priority.
-                    score = 0;
-                } else if (normalized.includes(query)) {
-                    // Matching part of a name comes next.
-                    score = 1;
-                } else {
-                    score = levenshteinDistance(query, normalized);
-                }
-
-                bestScore = Math.min(bestScore, score);
-            }
-
-            return {
-                franchise,
-                score: bestScore
+            const candidate = {
+                distance: approxSubstringDistance(query, compact),
+                // Tie-breaker: 0 = starts with it, 1 = word starts, 2 = other
+                rank: compact.startsWith(query)
+                    ? 0
+                    : wordPrefixMatch(queryTokens, nameTokens)
+                        ? 1
+                        : 2,
+                        length: compact.length
             };
+
+            if (
+                !best ||
+                candidate.distance < best.distance ||
+            (candidate.distance === best.distance &&
+             (candidate.rank < best.rank ||
+              (candidate.rank === best.rank &&
+               candidate.length < best.length)))
+            ) {
+                best = candidate;
+            }
         }
-    );
+
+        if (best && best.distance <= maxDistance) {
+            results.push({ franchise, ...best });
+        }
+    }
 
     return results
-        .filter(result => Number.isFinite(result.score))
-        .sort((a, b) => a.score - b.score)
-        .slice(0, 5)
-        .map(result => result.franchise);
+    .sort(
+        (a, b) =>
+            a.distance - b.distance ||
+            a.rank - b.rank ||
+            a.length - b.length
+    )
+    .slice(0, 5)
+    .map(result => result.franchise);
 }
 
 function isCorrectAnswer(
@@ -429,7 +468,7 @@ function allReady(r: Room): boolean {
 
     return (
         connected.length > 0 &&
-        connected.every(p => clip.ready.has(p.id))
+            connected.every(p => clip.ready.has(p.id))
     );
 }
 
@@ -560,13 +599,13 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                         ? retryAfter * 1000
                         : 3000 * attempt;
 
-                console.warn(
-                    `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
-                        `Retrying in ${delay / 1000}s...`
-                );
+                        console.warn(
+                            `[AnimeThemes] HTTP ${response.status} for ${slug}. ` +
+                                `Retrying in ${delay / 1000}s...`
+                        );
 
-                await sleep(delay);
-                continue;
+                        await sleep(delay);
+                        continue;
             }
 
             if (!response.ok) {
@@ -580,8 +619,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
             if (json.errors?.length) {
                 throw new Error(
                     json.errors
-                        .map((e: any) => e.message)
-                        .join("; ")
+                    .map((e: any) => e.message)
+                    .join("; ")
                 );
             }
 
@@ -621,8 +660,8 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
                 }
 
                 const videos = (theme.animethemeentries ?? [])
-                    .flatMap((entry: any) => entry.videos?.nodes ?? [])
-                    .filter((video: any) => video.link);
+                .flatMap((entry: any) => entry.videos?.nodes ?? [])
+                .filter((video: any) => video.link);
 
                 if (videos.length === 0) {
                     continue;
@@ -697,12 +736,12 @@ async function preloadAnime() {
     const allSlugs = [
         ...new Set(
             entries.flatMap(([, entry]) =>
-                entry.slugs.filter(
-                    slug =>
-                        typeof slug === "string" &&
-                        slug.trim().length > 0
-                )
+                            entry.slugs.filter(
+                                slug =>
+                                    typeof slug === "string" &&
+                                    slug.trim().length > 0
             )
+                           )
         )
     ];
 
@@ -780,8 +819,8 @@ async function preloadAnime() {
     }
 
     const playable = [...franchiseThemes.values()]
-        .filter(themes => themes.length > 0)
-        .length;
+    .filter(themes => themes.length > 0)
+    .length;
 
     animeReady = true;
 
@@ -805,7 +844,7 @@ async function chooseTheme(r: Room): Promise<Theme> {
 
     // Only franchises with playable openings.
     const playableFranchises = [...franchiseThemes.entries()]
-        .filter(([, themes]) => themes.length > 0);
+    .filter(([, themes]) => themes.length > 0);
 
     if (playableFranchises.length === 0) {
         throw new Error("No playable franchises found.");
@@ -892,28 +931,28 @@ async function runFfmpeg(
             let stderr = "";
 
             controller.signal.addEventListener("abort", () =>
-                ffmpeg.kill("SIGKILL")
-            );
+                                               ffmpeg.kill("SIGKILL")
+                                              );
 
-            ffmpeg.stdout.on("data", chunk => chunks.push(chunk));
-            ffmpeg.stderr.on("data", chunk => { stderr += chunk; });
-            ffmpeg.stdin.on("error", () => {}); // ffmpeg closes stdin early: expected
+                                              ffmpeg.stdout.on("data", chunk => chunks.push(chunk));
+                                              ffmpeg.stderr.on("data", chunk => { stderr += chunk; });
+                                              ffmpeg.stdin.on("error", () => {}); // ffmpeg closes stdin early: expected
 
-            ffmpeg.on("error", reject);
+                                              ffmpeg.on("error", reject);
 
-            ffmpeg.on("close", code => {
-                if (code === 0 && chunks.length > 0) {
-                    resolve({ buffer: Buffer.concat(chunks), type: "audio/mpeg" });
-                } else {
-                    reject(new Error(`ffmpeg exited with ${code}: ${stderr}`));
-                }
+                                              ffmpeg.on("close", code => {
+                                                  if (code === 0 && chunks.length > 0) {
+                                                      resolve({ buffer: Buffer.concat(chunks), type: "audio/mpeg" });
+                                                  } else {
+                                                      reject(new Error(`ffmpeg exited with ${code}: ${stderr}`));
+                                                  }
 
-                controller.abort(); // stop downloading the rest of the file
-            });
+                                                  controller.abort(); // stop downloading the rest of the file
+                                              });
 
-            Readable.fromWeb(response.body as any)
-                .on("error", () => {})
-                .pipe(ffmpeg.stdin);
+                                              Readable.fromWeb(response.body as any)
+                                              .on("error", () => {})
+                                              .pipe(ffmpeg.stdin);
         });
     } finally {
         clearTimeout(timeout);
@@ -1041,11 +1080,11 @@ function everyoneIsOutOfGuesses(r: Room): boolean {
 
     return (
         connectedPlayers.length > 0 &&
-        connectedPlayers.every(
-            player =>
-                player.guessed ||
-                (r.maxGuesses > 0 &&
-                    player.guessesUsed >= r.maxGuesses)
+            connectedPlayers.every(
+                player =>
+                    player.guessed ||
+                    (r.maxGuesses > 0 &&
+                     player.guessesUsed >= r.maxGuesses)
         )
     );
 }
@@ -1117,8 +1156,8 @@ io.on("connection", socket => {
         ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses }: any) => {
 
             const clean = String(name || "")
-                .trim()
-                .slice(0, 20);
+            .trim()
+            .slice(0, 20);
 
             if (!clean) {
                 return error(socket, "Enter a username.");
@@ -1141,30 +1180,30 @@ io.on("connection", socket => {
                     ? "everyone"
                     : "first",
 
-                totalRounds: Math.max(
-                    1,
-                    Math.min(50, Number(totalRounds) || 10)
-                ),
+                    totalRounds: Math.max(
+                        1,
+                        Math.min(50, Number(totalRounds) || 10)
+                    ),
 
-                duration: Math.max(
-                    1,
-                    Math.min(60, Number(duration) || 10)
-                ),
+                    duration: Math.max(
+                        1,
+                        Math.min(60, Number(duration) || 10)
+                    ),
 
-                round: 0,
-                used: new Set(),
-                answers: {},
+                    round: 0,
+                    used: new Set(),
+                    answers: {},
 
-                reflectionTime: Math.min(
-                    60,
-                    Math.max(10, Number(reflectionTime) || 30)
-                ),
+                    reflectionTime: Math.min(
+                        60,
+                        Math.max(10, Number(reflectionTime) || 30)
+                    ),
 
-                maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
-                usedFranchises: new Set(),
-                roundWinners: [],
-                queue: [],
-                preparing: false,
+                    maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
+                    usedFranchises: new Set(),
+                    roundWinners: [],
+                    queue: [],
+                    preparing: false,
             };
 
             r.players.set(host.id, host);
@@ -1198,8 +1237,8 @@ io.on("connection", socket => {
             );
 
             const clean = String(name || "")
-                .trim()
-                .slice(0, 20);
+            .trim()
+            .slice(0, 20);
 
             if (!r) {
                 return error(socket, "Room not found.");
@@ -1212,7 +1251,7 @@ io.on("connection", socket => {
             if (
                 r.phase !== "lobby" &&
                 r.phase !== "between" &&
-                r.phase !== "loading"
+            r.phase !== "loading"
             ) {
                 return error(
                     socket,
@@ -1408,8 +1447,8 @@ io.on("connection", socket => {
             }
 
             const value = String(guess || "")
-                .trim()
-                .slice(0, 100);
+            .trim()
+            .slice(0, 100);
 
             if (!value) {
                 return;
@@ -1508,7 +1547,7 @@ io.on("connection", socket => {
             if (
                 current &&
                 !current.connected &&
-                current.socketId === socket.id
+            current.socketId === socket.id
             ) {
                 r.players.delete(player.id);
 

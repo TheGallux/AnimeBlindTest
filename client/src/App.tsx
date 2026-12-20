@@ -261,13 +261,9 @@ export default function App() {
             return;
         }
 
-        const timer = window.setTimeout(() => {
-            socketRef.current?.emit("autocomplete:search", {
-                query: guess
-            });
-        }, 200);
-
-        return () => window.clearTimeout(timer);
+        socketRef.current?.emit("autocomplete:search", {
+            query: guess
+        });
     }, [guess, room?.phase]);
 
     const selectSuggestion = (value: string) => {
@@ -283,22 +279,22 @@ export default function App() {
             event.preventDefault();
 
             setActiveSuggestion(current =>
-                current >= suggestions.length - 1 ? 0 : current + 1
-            );
+                                current >= suggestions.length - 1 ? 0 : current + 1
+                               );
         }
 
         if (event.key === "ArrowUp" && suggestions.length > 0) {
             event.preventDefault();
 
             setActiveSuggestion(current =>
-                current <= 0 ? suggestions.length - 1 : current - 1
-            );
+                                current <= 0 ? suggestions.length - 1 : current - 1
+                               );
         }
 
         if (
             event.key === "Enter" &&
             activeSuggestion >= 0 &&
-            suggestions[activeSuggestion]
+        suggestions[activeSuggestion]
         ) {
             event.preventDefault();
             selectSuggestion(suggestions[activeSuggestion]);
@@ -328,9 +324,9 @@ export default function App() {
 
         const update = (patch: Partial<ClipState>) =>
             setClips(c => ({
-                ...c,
-                [id]: { url, status: "loading", progress: 0, ...c[id], ...patch }
-            }));
+            ...c,
+            [id]: { url, status: "loading", progress: 0, ...c[id], ...patch }
+        }));
 
         update({ status: "loading", progress: 0 });
 
