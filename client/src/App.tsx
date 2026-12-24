@@ -40,6 +40,7 @@ type GameSettings = {
     reflectionTime: number;
     maxGuesses: number;
     volume: number;
+    randomStart: boolean;
 };
 
 const RECONNECT_KEY = "animeBlindTestReconnect";
@@ -77,6 +78,7 @@ export default function App() {
     const [duration, setDuration] = useState(30);
     const [reflectionTime, setReflectionTime] = useState(30);
     const [maxGuesses, setMaxGuesses] = useState(1);
+    const [randomStart, setRandomStart] = useState(false);
 
     const [guess, setGuess] = useState("");
     const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -214,6 +216,7 @@ export default function App() {
                 if (settings.volume !== undefined) {
                     setVolume(Math.max(0, Math.min(1, settings.volume)));
                 }
+                if (settings.randomStart !== undefined) setRandomStart(settings.randomStart);
             } catch (error) {
                 console.error("[Settings] Failed to load:", error);
                 localStorage.removeItem(SETTINGS_KEY);
@@ -233,7 +236,8 @@ export default function App() {
             duration,
             reflectionTime,
             maxGuesses,
-            volume
+            volume,
+            randomStart
         };
 
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -247,7 +251,8 @@ export default function App() {
         duration,
         reflectionTime,
         maxGuesses,
-        volume
+        volume,
+        randomStart
     ]);
 
     // --------------------------------------------------
@@ -656,7 +661,8 @@ export default function App() {
             totalRounds: rounds,
             duration,
             reflectionTime,
-            maxGuesses
+            maxGuesses,
+            randomStart
         });
     };
 
@@ -943,6 +949,22 @@ export default function App() {
                                     <option value={20}>20 guesses</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <div className="modegrid">
+                            <button
+                                type="button"
+                                className={randomStart ? "choice active" : "choice"}
+                                aria-pressed={randomStart}
+                                onClick={() => setRandomStart(value => !value)}
+                            >
+                                <b>🎲 Random start point</b>
+                                <small>
+                                    {randomStart
+                                        ? "Each excerpt starts at a random moment."
+                                        : "Each excerpt starts at the beginning."}
+                                </small>
+                            </button>
                         </div>
 
                         <button

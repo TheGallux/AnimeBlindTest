@@ -65,6 +65,7 @@ type AppConfig = {
 type QueuedClip = {
     token: string;
     theme: Theme;
+    start: number;
     promise: Promise<{ buffer: Buffer; type: string }>;
     ready: Set<string>;
 };
@@ -90,6 +91,7 @@ type Room = {
     roundWinners: string[];
     queue: QueuedClip[];
     preparing: boolean;
+    randomStart: boolean;
 };
 
 // ============================================================
@@ -977,8 +979,19 @@ function fetchMedia(
         let lastError: unknown;
 
         for (let attempt = 1; attempt <= 3; attempt++) {
+            // Each retry starts earlier, in case the start was past the end.
+            const attemptStart =
+                attempt === 1 ? start : attempt === 2 ? Math.floor(start / 2) : 0;
+
             try {
-                return await runFfmpeg(url, seconds, start);
+                const result = await runFfmpeg(url, seconds, attemptStart);
+
+                // 128 kbps = 16000 bytes/s. A much shorter clip means we started too late.
+                if (attemptStart > 0 && result.buffer.length < seconds * 16000 * 0.6) {
+                    throw new Error("clip too short");
+                }
+
+                return result;
             } catch (e) {
                 lastError = e;
 
@@ -1004,6 +1017,16 @@ function sendPreload(socket: Socket, r: Room) {
     }
 }
 
+const OPENING_LENGTH_GUESS = 80; // seconds, most openings are about 90
+
+function pickStart(r: Room, theme: Theme): number {
+    if (!r.randomStart) return theme.start;
+
+    const maxStart = Math.max(0, OPENING_LENGTH_GUESS - r.duration);
+
+    return Math.floor(Math.random() * (maxStart + 1));
+}
+
 async function fillQueue(r: Room) {
     if (r.preparing) return;
 
@@ -1017,13 +1040,13 @@ async function fillQueue(r: Room) {
         ) {
             const theme = await chooseTheme(r);
             const token = randomBytes(16).toString("hex");
+            const start = pickStart(r, theme);
 
-            const promise = fetchMedia(theme.url, r.duration, theme.start);
+            const promise = fetchMedia(theme.url, r.duration, start);
             promise.catch(() => {});
-            await sleep(500);
 
             r.lastAnime = theme.franchise;
-            r.queue.push({ token, theme, promise, ready: new Set() });
+            r.queue.push({ token, theme, start, promise, ready: new Set() });
 
             io.to(r.code).emit("media:preload", {
                 id: token,
@@ -1153,7 +1176,7 @@ io.on("connection", socket => {
 
     socket.on(
         "room:create",
-        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses }: any) => {
+        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses, randomStart }: any) => {
 
             const clean = String(name || "")
             .trim()
@@ -1204,6 +1227,7 @@ io.on("connection", socket => {
                     roundWinners: [],
                     queue: [],
                     preparing: false,
+                    randomStart: !!randomStart,
             };
 
             r.players.set(host.id, host);
@@ -1734,7 +1758,7 @@ app.get("/media/:code/:token", async (req, res) => {
         res.end(buffer);
     } catch {
         // Let the client's "Retry download" trigger a fresh attempt.
-        clip.promise = fetchMedia(clip.theme.url, r.duration, clip.theme.start);
+        clip.promise = fetchMedia(clip.theme.url, r.duration, clip.start);
         clip.promise.catch(() => {});
         res.status(502).end();
     }
