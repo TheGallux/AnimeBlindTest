@@ -1209,7 +1209,7 @@ io.on("connection", socket => {
                     ),
 
                     duration: Math.max(
-                        1,
+                        0.5,
                         Math.min(60, Number(duration) || 10)
                     ),
 

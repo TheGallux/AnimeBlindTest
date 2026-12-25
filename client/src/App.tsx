@@ -897,7 +897,7 @@ export default function App() {
                                         setDuration(Number(event.target.value))
                                     }
                                 >
-                                    {[1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
+                                    {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
                                         <option key={n} value={n}>
                                             {n}s
                                         </option>
