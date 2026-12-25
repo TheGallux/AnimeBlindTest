@@ -1239,7 +1239,8 @@ io.on("connection", socket => {
             socket.emit("room:joined", {
                 room: publicRoom(r),
                 isHost: true,
-                reconnectToken: host.reconnectToken
+                reconnectToken: host.reconnectToken,
+                playerId: host.id
             });
 
             emitRoom(r);
@@ -1296,7 +1297,8 @@ io.on("connection", socket => {
             socket.emit("room:joined", {
                 room: publicRoom(r),
                 isHost: false,
-                reconnectToken: player.reconnectToken
+                reconnectToken: player.reconnectToken,
+                playerId: player.id
             });
 
             sendPreload(socket, r);

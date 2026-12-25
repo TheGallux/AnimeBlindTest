@@ -70,6 +70,7 @@ export default function App() {
     const [code, setCode] = useState("");
     const [volume, setVolume] = useState(0.7);
 
+    const [myId, setMyId] = useState("");
     const [room, setRoom] = useState<Room | null>(null);
     const [isHost, setIsHost] = useState(false);
 
@@ -105,9 +106,7 @@ export default function App() {
     // Derived values
     // --------------------------------------------------
 
-    const me = room?.players.find(
-        player => player.id === socketRef.current?.id
-    );
+    const me = room?.players.find(player => player.id === myId);
 
     const sortedPlayers = [...(room?.players ?? [])].sort(
         (a, b) => b.score - a.score
@@ -432,14 +431,17 @@ export default function App() {
             ({
                 room: joinedRoom,
                 isHost: host,
-                reconnectToken
+                reconnectToken,
+                playerId
             }: {
                 room: Room;
                 isHost: boolean;
                 reconnectToken: string;
+                playerId: string;
             }) => {
                 setRoom(joinedRoom);
                 setIsHost(host);
+                setMyId(playerId);
                 setNotice("");
                 setAnswer("");
                 setOpeningTitle("");
