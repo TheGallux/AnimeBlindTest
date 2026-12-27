@@ -1516,6 +1516,25 @@
         "slugs": [
           "tempal_item_no_chikara"
         ]
+      },
+      "Wistoria: Wand and Sword": {
+        "alternative_names": [
+          "Tsue to Tsurugi no Wistoria"
+        ],
+        "slugs": [
+          "tsue_to_tsurugi_no_wistoria"
+        ]
+      },
+      "Wistoria: Wand and Sword Season 2": {
+        "alternative_names": [
+          "Tsue to Tsurugi no Wistoria Season 2",
+          "Wistoria: Wand and Sword",
+          "Tsue to Tsurugi no Wistoria"
+        ],
+        "slugs": [
+          "tsue_to_tsurugi_no_wistoria_season_2",
+          "tsue_to_tsurugi_no_wistoria"
+        ]
       }
     }
   ]
