@@ -84,6 +84,8 @@ type Room = {
     randomStart: boolean;
     speedScoring: boolean;
     roundStartedAt?: number;
+    lastActivity: number;
+    closed: boolean;
 };
 
 // ============================================================
@@ -427,7 +429,7 @@ function editDistance(a: string, b: string, limit: number): number {
             if (
                 i > 1 && j > 1 &&
                 a[i - 1] === b[j - 2] &&
-                a[i - 2] === b[j - 1]
+            a[i - 2] === b[j - 1]
             ) {
                 d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
             }
@@ -517,6 +519,7 @@ const publicRoom = (r: Room) => ({
 
 function emitRoom(r: Room) {
     io.to(r.code).emit("room:update", publicRoom(r));
+    r.lastActivity = Date.now();
 }
 
 function error(socket: Socket, message: string) {
@@ -1068,10 +1071,13 @@ async function fillQueue(r: Room) {
     try {
         // Never prepare more clips than there are rounds left.
         while (
+            !r.closed &&
             r.queue.length < PRELOAD_AHEAD &&
-            r.round + r.queue.length < r.totalRounds
+        r.round + r.queue.length < r.totalRounds
         ) {
             const theme = await chooseTheme(r);
+            if (r.closed) break;
+
             const token = randomBytes(16).toString("hex");
             const start = pickStart(r, theme);
 
@@ -1108,6 +1114,37 @@ function clearTimer(r: Room) {
         r.timer = undefined;
     }
 }
+
+const ROOM_EMPTY_TTL = 5 * 60 * 1000;      // nobody connected
+const ROOM_IDLE_TTL = 2 * 60 * 60 * 1000;  // people connected, nothing happening
+
+function destroyRoom(r: Room, reason: string) {
+    if (r.closed) return;
+    r.closed = true;
+
+    clearTimer(r);
+    r.queue = [];
+
+    io.to(r.code).emit("session:expired", "This room was closed because it was inactive.");
+    io.in(r.code).socketsLeave(r.code);
+
+    rooms.delete(r.code);
+
+    console.log(`[Room] ${r.code} closed (${reason}).`);
+}
+
+setInterval(() => {
+    const now = Date.now();
+
+    for (const r of rooms.values()) {
+        const anyConnected = [...r.players.values()].some(p => p.connected);
+        const limit = anyConnected ? ROOM_IDLE_TTL : ROOM_EMPTY_TTL;
+
+        if (now - r.lastActivity > limit) {
+            destroyRoom(r, anyConnected ? "idle" : "empty");
+        }
+    }
+}, 60 * 1000);
 
 function finishRound(r: Room) {
     clearTimer(r);
@@ -1625,8 +1662,7 @@ io.on("connection", socket => {
                 }
 
                 if (r.players.size === 0) {
-                    clearTimer(r);
-                    rooms.delete(r.code);
+                    destroyRoom(r, "empty");
                 } else {
                     emitRoom(r);
                 }
@@ -1728,7 +1764,7 @@ io.on("connection", socket => {
             );
 
             if (!r) {
-                return error(socket, "This room no longer exists.");
+                return socket.emit("session:expired", "Your previous room no longer exists.");
             }
 
             const player = [...r.players.values()].find(
@@ -1736,7 +1772,7 @@ io.on("connection", socket => {
             );
 
             if (!player) {
-                return error(socket, "Player identity not recognized.");
+                return socket.emit("session:expired", "Your previous room no longer exists.");
             }
 
             // Disconnect an older connection belonging to this player.

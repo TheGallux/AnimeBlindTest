@@ -602,6 +602,12 @@ export default function App() {
             }
         );
 
+        socket.on("session:expired", (message: string) => {
+            localStorage.removeItem(RECONNECT_KEY);
+            setRoom(null);
+            setNotice(message);
+        });
+
         socket.on("host:disconnected", () => {
             setNotice("The host disconnected.");
         });
