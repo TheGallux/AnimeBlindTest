@@ -1519,14 +1519,6 @@
       },
       "Wistoria: Wand and Sword": {
         "alternative_names": [
-          "Tsue to Tsurugi no Wistoria"
-        ],
-        "slugs": [
-          "tsue_to_tsurugi_no_wistoria"
-        ]
-      },
-      "Wistoria: Wand and Sword Season 2": {
-        "alternative_names": [
           "Tsue to Tsurugi no Wistoria Season 2",
           "Wistoria: Wand and Sword",
           "Tsue to Tsurugi no Wistoria"
@@ -1534,6 +1526,21 @@
         "slugs": [
           "tsue_to_tsurugi_no_wistoria_season_2",
           "tsue_to_tsurugi_no_wistoria"
+        ]
+      },
+      "The 100 Girlfriends Who Really, Really, Really, Really, REALLY Love You": {
+        "alternative_names": [
+          "Kimi no Koto ga Dai Dai Dai Dai Daisuki na 100-nin no Kanojo",
+          "The 100 Girlfriends Who Really, Really, Really, Really, REALLY Love You Season 2",
+          "Kimi no Koto ga Dai Dai Dai Dai Daisuki na 100-nin no Kanojo 2nd Season",
+          "The 100 Girlfriends Who Really, Really, Really, Really, REALLY Love You Season 3",
+          "Kimi no Koto ga Dai Dai Dai Dai Daisuki na 100-nin no Kanojo 3rd Season",
+          "The 100 Girlfriends"
+        ],
+        "slugs": [
+          "kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo",
+          "kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo_2nd_season",
+          "kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo_3rd_season"
         ]
       }
     }
