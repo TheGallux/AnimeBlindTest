@@ -54,14 +54,6 @@ type AnimeConfigEntry = {
 
 type AnimeConfig = Record<string, AnimeConfigEntry>;
 
-type AppConfig = {
-    selection: {
-        strategy: string;
-        openingStrategy: string;
-    };
-    anime: AnimeConfig[];
-};
-
 type QueuedClip = {
     token: string;
     theme: Theme;
@@ -82,9 +74,7 @@ type Room = {
     theme?: Theme;
     deadline?: number;
     timer?: ReturnType<typeof setTimeout>;
-    used: Set<string>;
     lastAnime?: string;
-    answers: Record<string, string>;
     reflectionTime: number;
     maxGuesses: number;
     usedFranchises: Set<string>;
@@ -207,14 +197,6 @@ loadAnimeCache();
 // CONFIGURATION
 // ============================================================
 
-let appConfig: AppConfig = {
-    selection: {
-        strategy: "uniform_anime",
-        openingStrategy: "random"
-    },
-    anime: []
-};
-
 let animeConfig: AnimeConfig = {};
 
 try {
@@ -267,16 +249,6 @@ try {
 
     console.log(
         `[Config] Loaded ${Object.keys(animeConfig).length} franchises.`
-    );
-
-    console.log(
-        "[Config] Selection strategy:",
-        appConfig.selection.strategy
-    );
-
-    console.log(
-        "[Config] Opening strategy:",
-        appConfig.selection.openingStrategy
     );
 
 } catch (error) {
@@ -1128,7 +1100,6 @@ function startRound(r: Room) {
     r.theme = clip.theme;
 
     r.round++;
-    r.answers = {};
     r.roundWinners = [];
 
     for (const p of r.players.values()) {
@@ -1220,8 +1191,6 @@ io.on("connection", socket => {
                     ),
 
                     round: 0,
-                    used: new Set(),
-                    answers: {},
 
                     reflectionTime: Math.min(
                         60,
@@ -1647,12 +1616,10 @@ io.on("connection", socket => {
 
         r.phase = "lobby";
         r.round = 0;
-        r.used.clear();
         r.usedFranchises.clear();
         r.lastAnime = undefined;
         r.theme = undefined;
         r.deadline = undefined;
-        r.answers = {};
         r.roundWinners = [];
         r.queue = [];
 

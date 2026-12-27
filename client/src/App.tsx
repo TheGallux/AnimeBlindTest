@@ -98,7 +98,6 @@ export default function App() {
     const [timeLeft, setTimeLeft] = useState(30);
     const [clipDuration, setClipDuration] = useState(10);
 
-    const [audioUnlocked, setAudioUnlocked] = useState(false);
     const [audioNeedsGesture, setAudioNeedsGesture] = useState(false);
 
     const [clips, setClips] = useState<Record<string, ClipState>>({});
@@ -131,12 +130,10 @@ export default function App() {
                 await soundContextRef.current.resume();
             }
 
-            setAudioUnlocked(true);
             console.log("[Audio] Successfully unlocked");
             return true;
         } catch (error) {
             console.error("[Audio] Unlock failed:", error);
-            setAudioUnlocked(false);
             return false;
         }
     };
