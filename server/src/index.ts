@@ -239,14 +239,6 @@ try {
         }
     }
 
-    appConfig = {
-        selection: {
-            strategy: raw.selection.strategy ?? "uniform_anime",
-            openingStrategy: raw.selection.openingStrategy ?? "random"
-        },
-        anime: raw.anime
-    };
-
     console.log(
         `[Config] Loaded ${Object.keys(animeConfig).length} franchises.`
     );
@@ -1108,6 +1100,7 @@ function startRound(r: Room) {
     }
 
     r.phase = "playing";
+    r.deadline = Date.now() + r.reflectionTime * 1000;
 
     io.to(r.code).emit("round:started", {
         round: r.round,
@@ -1215,7 +1208,7 @@ io.on("connection", socket => {
                 room: publicRoom(r),
                 isHost: true,
                 reconnectToken: host.reconnectToken,
-                playerId: host.id
+                playerId: player.id
             });
 
             emitRoom(r);
