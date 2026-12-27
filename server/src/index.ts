@@ -1816,7 +1816,10 @@ app.get("/health", (_req, res) => {
 
 const clientDist = path.resolve(here, "../../client/dist");
 
-if (fs.existsSync(path.join(clientDist, "index.html"))) {
+if (
+    process.env.NODE_ENV !== "development" &&
+    fs.existsSync(path.join(clientDist, "index.html"))
+) {
     app.use(express.static(clientDist));
 
     // Anything that isn't an API or socket route gets the app.
