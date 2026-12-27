@@ -271,6 +271,14 @@ export default function App() {
         });
     }, [guess, room?.phase]);
 
+    const hasGuessed = !!me?.guessed;
+
+    useEffect(() => {
+        if (room?.phase === "playing" && !hasGuessed) {
+            guessInputRef.current?.focus();
+        }
+    }, [room?.phase, room?.round, hasGuessed]);
+
     const selectSuggestion = (value: string) => {
         setGuess(value);
         setSuggestions([]);
@@ -490,10 +498,6 @@ export default function App() {
                 setNotice(`Round ${round} of ${totalRounds}`);
 
                 setTimeLeft(Math.ceil(remainingMs / 1000));
-
-                setTimeout(() => {
-                    guessInputRef.current?.focus();
-                }, 100);
             }
         );
 
