@@ -1,0 +1,9 @@
+services:
+  blindtest:
+    build: .
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./data:/app/data       # AnimeThemes cache survives rebuilds
+      - ./config:/app/config   # edit anime-list.json without rebuilding
+    restart: unless-stopped

@@ -1,0 +1,27 @@
+# Development override, used by `./launch.sh dev`.
+# Server: tsx watch restarts it when server/src changes.
+# Client: Vite dev server with hot reload, proxying to the server container.
+
+services:
+  blindtest:
+    image: anime-blindtest-dev
+    command: ["tsx", "watch", "server/src/index.ts"]
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./server/src:/app/server/src
+
+  client:
+    build: .
+    image: anime-blindtest-dev
+    working_dir: /app/client
+    command: ["npx", "vite", "--host", "0.0.0.0"]
+    ports:
+      - "5173:5173"
+    environment:
+      NODE_ENV: development
+      API_TARGET: http://blindtest:3001
+    volumes:
+      - ./client/src:/app/client/src
+    depends_on:
+      - blindtest

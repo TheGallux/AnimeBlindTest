@@ -1746,6 +1746,18 @@ app.get("/health", (_req, res) => {
     });
 });
 
+const clientDist = path.resolve(here, "../../client/dist");
+
+if (fs.existsSync(path.join(clientDist, "index.html"))) {
+    app.use(express.static(clientDist));
+
+    // Anything that isn't an API or socket route gets the app.
+    app.use((req, res, next) => {
+        if (req.method !== "GET") return next();
+        res.sendFile(path.join(clientDist, "index.html"));
+    });
+}
+
 // ============================================================
 // START SERVER
 // ============================================================
