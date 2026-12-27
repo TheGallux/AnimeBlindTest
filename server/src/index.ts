@@ -82,6 +82,8 @@ type Room = {
     queue: QueuedClip[];
     preparing: boolean;
     randomStart: boolean;
+    speedScoring: boolean;
+    roundStartedAt?: number;
 };
 
 // ============================================================
@@ -1049,6 +1051,15 @@ function pickStart(r: Room, theme: Theme): number {
     return Math.floor(Math.random() * (maxStart + 1));
 }
 
+// Starts at the excerpt length, loses 1 point per second, never below 1.
+function speedPoints(r: Room): number {
+    const elapsed = Math.floor(
+        (Date.now() - (r.roundStartedAt ?? Date.now())) / 1000
+    );
+
+    return Math.max(1, Math.ceil(r.duration) - elapsed);
+}
+
 async function fillQueue(r: Room) {
     if (r.preparing) return;
 
@@ -1151,6 +1162,7 @@ function startRound(r: Room) {
     }
 
     r.phase = "playing";
+    r.roundStartedAt = Date.now();
     r.deadline = Date.now() + r.reflectionTime * 1000;
 
     io.to(r.code).emit("round:started", {
@@ -1197,7 +1209,7 @@ io.on("connection", socket => {
 
     socket.on(
         "room:create",
-        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses, randomStart }: any) => {
+        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses, randomStart, speedScoring }: any) => {
 
             const clean = String(name || "")
             .trim()
@@ -1247,6 +1259,7 @@ io.on("connection", socket => {
                     queue: [],
                     preparing: false,
                     randomStart: !!randomStart,
+                    speedScoring: !!speedScoring,
             };
 
             r.players.set(host.id, host);
@@ -1526,9 +1539,13 @@ io.on("connection", socket => {
                 });
 
             } else {
+                const points = r.speedScoring ? speedPoints(r) : 1;
+
                 p.guessed = true;
-                p.score += 1;
-                r.roundWinners.push(p.name);
+                p.score += points;
+                r.roundWinners.push(
+                    r.speedScoring ? `${p.name} (+${points})` : p.name
+                );
 
                 socket.to(r.code).emit("guess:activity", {
                     playerName: p.name,
@@ -1537,7 +1554,7 @@ io.on("connection", socket => {
 
                 socket.emit("guess:result", {
                     correct: true,
-                    message: "Correct!"
+                    message: r.speedScoring ? `Correct! +${points} points` : "Correct!"
                 });
 
                 io.to(r.code).emit("player:guessed", {

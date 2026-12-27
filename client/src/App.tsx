@@ -41,6 +41,7 @@ type GameSettings = {
     maxGuesses: number;
     volume: number;
     randomStart: boolean;
+    speedScoring: boolean;
 };
 
 const RECONNECT_KEY = "animeBlindTestReconnect";
@@ -80,6 +81,7 @@ export default function App() {
     const [reflectionTime, setReflectionTime] = useState(30);
     const [maxGuesses, setMaxGuesses] = useState(1);
     const [randomStart, setRandomStart] = useState(false);
+    const [speedScoring, setSpeedScoring] = useState(false);
 
     const [localDeadline, setLocalDeadline] = useState<number | null>(null);
     const [guess, setGuess] = useState("");
@@ -214,6 +216,7 @@ export default function App() {
                     setVolume(Math.max(0, Math.min(1, settings.volume)));
                 }
                 if (settings.randomStart !== undefined) setRandomStart(settings.randomStart);
+                if (settings.speedScoring !== undefined) setSpeedScoring(settings.speedScoring);
             } catch (error) {
                 console.error("[Settings] Failed to load:", error);
                 localStorage.removeItem(SETTINGS_KEY);
@@ -234,7 +237,8 @@ export default function App() {
             reflectionTime,
             maxGuesses,
             volume,
-            randomStart
+            randomStart,
+            speedScoring
         };
 
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -249,7 +253,8 @@ export default function App() {
         reflectionTime,
         maxGuesses,
         volume,
-        randomStart
+        randomStart,
+        speedScoring
     ]);
 
     // --------------------------------------------------
@@ -670,7 +675,8 @@ export default function App() {
             duration,
             reflectionTime,
             maxGuesses,
-            randomStart
+            randomStart,
+            speedScoring
         });
     };
 
@@ -971,6 +977,20 @@ export default function App() {
                                     {randomStart
                                         ? "Each excerpt starts at a random moment."
                                         : "Each excerpt starts at the beginning."}
+                                </small>
+                            </button>
+
+                            <button
+                                type="button"
+                                className={speedScoring ? "choice active" : "choice"}
+                                aria-pressed={speedScoring}
+                                onClick={() => setSpeedScoring(value => !value)}
+                            >
+                                <b>⏱ Speed points</b>
+                                <small>
+                                    {speedScoring
+                                        ? "Faster answers score more, up to the excerpt length."
+                                        : "Every correct answer is worth 1 point."}
                                 </small>
                             </button>
                         </div>
