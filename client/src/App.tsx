@@ -21,7 +21,7 @@ type Room = {
     totalRounds: number;
     duration: number;
     round: number;
-    deadline?: number;
+    remainingMs?: number;
     players: Player[];
     maxGuesses: number;
 };
@@ -81,6 +81,7 @@ export default function App() {
     const [maxGuesses, setMaxGuesses] = useState(1);
     const [randomStart, setRandomStart] = useState(false);
 
+    const [localDeadline, setLocalDeadline] = useState<number | null>(null);
     const [guess, setGuess] = useState("");
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -384,6 +385,13 @@ export default function App() {
         if (clip) void preloadMedia(clip.url, id);
     };
 
+    const applyRoom = (next: Room) => {
+        setRoom(next);
+        setLocalDeadline(
+            next.remainingMs != null ? Date.now() + next.remainingMs : null
+        );
+    };
+
     // --------------------------------------------------
     // Socket.IO connection
     // --------------------------------------------------
@@ -439,7 +447,7 @@ export default function App() {
                 reconnectToken: string;
                 playerId: string;
             }) => {
-                setRoom(joinedRoom);
+                applyRoom(joinedRoom);
                 setIsHost(host);
                 setMyId(playerId);
                 setNotice("");
@@ -459,7 +467,7 @@ export default function App() {
         );
 
         socket.on("room:update", (updatedRoom: Room) => {
-            setRoom(updatedRoom);
+            applyRoom(updatedRoom);
         });
 
         socket.on("app:error", (message: string) => {
@@ -481,9 +489,7 @@ export default function App() {
 
                 setNotice(`Round ${round} of ${totalRounds}`);
 
-                setTimeLeft(
-                    Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
-                );
+                setTimeLeft(Math.ceil(remainingMs / 1000));
 
                 setTimeout(() => {
                     guessInputRef.current?.focus();
@@ -605,19 +611,18 @@ export default function App() {
     // --------------------------------------------------
 
     useEffect(() => {
-        if (!room?.deadline || room.phase !== "playing") return;
+        if (!localDeadline || room?.phase !== "playing") return;
 
-        const timer = window.setInterval(() => {
+        const tick = () =>
             setTimeLeft(
-                Math.max(
-                    0,
-                    Math.ceil((room.deadline! - Date.now()) / 1000)
-                )
-            );
-        }, 200);
+                Math.max(0, Math.ceil((localDeadline - Date.now()) / 1000))
+        );
+
+        tick();
+        const timer = window.setInterval(tick, 200);
 
         return () => window.clearInterval(timer);
-    }, [room?.deadline, room?.phase]);
+    }, [localDeadline, room?.phase]);
 
     // --------------------------------------------------
     // Audio playback

@@ -482,7 +482,7 @@ const publicRoom = (r: Room) => ({
     totalRounds: r.totalRounds,
     duration: r.duration,
     round: r.round,
-    deadline: r.deadline,
+    remainingMs: r.deadline ? Math.max(0, r.deadline - Date.now()) : undefined,
     maxGuesses: r.maxGuesses,
     canLaunch: allReady(r),
     nextId: r.queue[0]?.token ?? null,
@@ -1137,14 +1137,13 @@ function startRound(r: Room) {
     }
 
     r.phase = "playing";
-    r.deadline = Date.now() + r.reflectionTime * 1000;
 
     io.to(r.code).emit("round:started", {
         round: r.round,
         totalRounds: r.totalRounds,
         mode: r.mode,
         duration: r.duration,
-        deadline: r.deadline
+        remainingMs: r.reflectionTime * 1000
     });
 
     io.to(r.code).emit("media:play", {
