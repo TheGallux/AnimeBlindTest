@@ -400,27 +400,78 @@ function getAnimeSuggestions(input: string): string[] {
     .map(result => result.franchise);
 }
 
-function isCorrectAnswer(
-    guess: string,
-    franchise: string
-): boolean {
-    const normalizedGuess = normalizeAnswer(guess);
+// Edit distance that also counts swapped neighbours ("naurto") as one typo.
+function editDistance(a: string, b: string, limit: number): number {
+    if (Math.abs(a.length - b.length) > limit) return limit + 1;
 
-    if (!normalizedGuess) {
-        return false;
+    const d: number[][] = Array.from(
+        { length: a.length + 1 },
+        () => new Array(b.length + 1).fill(0)
+    );
+
+    for (let i = 0; i <= a.length; i++) d[i][0] = i;
+    for (let j = 0; j <= b.length; j++) d[0][j] = j;
+
+    for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+
+            d[i][j] = Math.min(
+                d[i - 1][j] + 1,
+                d[i][j - 1] + 1,
+                d[i - 1][j - 1] + cost
+            );
+
+            if (
+                i > 1 && j > 1 &&
+                a[i - 1] === b[j - 2] &&
+                a[i - 2] === b[j - 1]
+            ) {
+                d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+            }
+        }
     }
 
-    const alternatives =
-        animeConfig[franchise]?.alternative_names ?? [];
+    return d[a.length][b.length];
+}
 
-    const acceptedNames = [
-        franchise,
-        ...alternatives
-    ];
+// How many typos a name of this length tolerates.
+function maxTypos(length: number): number {
+    if (length <= 4) return 0;
+    if (length <= 8) return 1;
+    if (length <= 15) return 2;
+    return 3;
+}
 
-    return acceptedNames.some(
-        name => normalizeAnswer(name) === normalizedGuess
-    );
+function isCorrectAnswer(guess: string, franchise: string): boolean {
+    const normalizedGuess = normalizeAnswer(guess);
+
+    if (!normalizedGuess) return false;
+
+    let answerBest = Infinity;
+    let otherBest = Infinity;
+
+    for (const [name, entry] of Object.entries(animeConfig)) {
+        for (const candidate of [name, ...entry.alternative_names]) {
+            const normalized = normalizeAnswer(candidate);
+
+            if (!normalized) continue;
+
+            const limit = maxTypos(normalized.length);
+            const distance = editDistance(normalizedGuess, normalized, limit);
+
+            if (distance > limit) continue;
+
+            if (name === franchise) {
+                answerBest = Math.min(answerBest, distance);
+            } else {
+                otherBest = Math.min(otherBest, distance);
+            }
+        }
+    }
+
+    // Correct only if the answer is at least as close as any other franchise.
+    return answerBest !== Infinity && answerBest <= otherBest;
 }
 
 const roomCode = () =>
