@@ -68,7 +68,7 @@ export default function App() {
 
     const [name, setName] = useState("");
     const [code, setCode] = useState("");
-    const [volume, setVolume] = useState(0.7);
+    const [volume, setVolume] = useState(0.3);
 
     const [myId, setMyId] = useState("");
     const [room, setRoom] = useState<Room | null>(null);
@@ -481,7 +481,7 @@ export default function App() {
 
         socket.on(
             "round:started",
-            ({ round, totalRounds, deadline, duration: clipLength }: any) => {
+            ({ round, totalRounds, remainingMs, duration: clipLength }: any) => {
                 setAnswer("");
                 setOpeningTitle("");
                 setAnswerImage("");
