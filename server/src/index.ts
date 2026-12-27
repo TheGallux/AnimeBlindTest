@@ -1328,7 +1328,7 @@ io.on("connection", socket => {
 
             socket.emit("room:joined", {
                 room: publicRoom(r),
-                isHost: player.id === host.id,
+                isHost: player.id === r.id,
                 reconnectToken: player.reconnectToken,
                 playerId: player.id
             });
