@@ -904,7 +904,7 @@ async function runFfmpeg(
     start: number
 ): Promise<{ buffer: Buffer; type: string }> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
+    const timeout = setTimeout(() => controller.abort(), 120000);
 
     try {
         const response = await fetch(url, {
@@ -976,27 +976,34 @@ function fetchMedia(
     start: number
 ): Promise<{ buffer: Buffer; type: string }> {
     return limited(async () => {
+        let currentStart = start;
         let lastError: unknown;
 
         for (let attempt = 1; attempt <= 3; attempt++) {
-            // Each retry starts earlier, in case the start was past the end.
-            const attemptStart =
-                attempt === 1 ? start : attempt === 2 ? Math.floor(start / 2) : 0;
-
             try {
-                const result = await runFfmpeg(url, seconds, attemptStart);
+                const result = await runFfmpeg(url, seconds, currentStart);
 
-                // 128 kbps = 16000 bytes/s. A much shorter clip means we started too late.
-                if (attemptStart > 0 && result.buffer.length < seconds * 16000 * 0.6) {
-                    throw new Error("clip too short");
+                // 128 kbps = 16000 bytes/s. Much shorter means we started past the end.
+                const tooShort =
+                    currentStart > 0 &&
+                    result.buffer.length < seconds * 16000 * 0.6;
+
+                if (tooShort && attempt < 3) {
+                    currentStart = Math.floor(currentStart / 2);
+                    throw new Error("clip too short, starting earlier");
                 }
+
+                console.log(
+                    `[Media] OK start=${currentStart}s ` +
+                        `size=${Math.round(result.buffer.length / 1024)}KB ${url}`
+                );
 
                 return result;
             } catch (e) {
                 lastError = e;
 
                 console.warn(
-                    `[Media] Attempt ${attempt}/3 failed for ${url}: ` +
+                    `[Media] Attempt ${attempt}/3 (start=${currentStart}s) failed for ${url}: ` +
                         String(e).slice(0, 300)
                 );
 
