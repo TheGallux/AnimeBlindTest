@@ -951,3 +951,18 @@ footer span:first-child {
         min-height: 44px;
     }
 }
+
+.hint {
+    font: 500 26px 'DM Mono', monospace;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #c6b3ff;
+    max-width: 470px;
+    margin: 4px auto 22px;
+}
+
+@media (max-width: 520px) {
+    .hint { font-size: 19px; letter-spacing: 3px; }
+}

@@ -27,6 +27,10 @@ type Room = {
     reflectionTime: number;
     randomStart: boolean;
     speedScoring: boolean;
+    hints: boolean;
+    hintDelay: number;
+    hintInterval: number;
+    hint: string | null;
 };
 
 type ClipState = {
@@ -85,6 +89,9 @@ export default function App() {
     const [maxGuesses, setMaxGuesses] = useState(1);
     const [randomStart, setRandomStart] = useState(false);
     const [speedScoring, setSpeedScoring] = useState(false);
+    const [hints, setHints] = useState(false);
+    const [hintDelay, setHintDelay] = useState(10);
+    const [hintInterval, setHintInterval] = useState(3);
 
     const [localDeadline, setLocalDeadline] = useState<number | null>(null);
     const [guess, setGuess] = useState("");
@@ -143,132 +150,6 @@ export default function App() {
         }
     };
 
-    // --------------------------------------------------
-    // Audio notification sounds
-    // --------------------------------------------------
-
-    const playGuessSound = (correct: boolean) => {
-        const ctx = soundContextRef.current;
-
-        if (!ctx || ctx.state !== "running") return;
-
-        const oscillator = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        oscillator.connect(gain);
-        gain.connect(ctx.destination);
-
-        const now = ctx.currentTime;
-
-        oscillator.type = correct ? "sine" : "square";
-
-        oscillator.frequency.setValueAtTime(
-            correct ? 660 : 180,
-            now
-        );
-
-        if (correct) {
-            oscillator.frequency.setValueAtTime(880, now + 0.12);
-        }
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-
-        oscillator.start(now);
-        oscillator.stop(now + 0.32);
-    };
-
-    // --------------------------------------------------
-    // Audio volume control
-    // --------------------------------------------------
-
-    useEffect(() => {
-        const audio = audioRef.current;
-
-        if (!audio) return;
-
-        audio.volume = volume;
-    }, [volume, mediaUrl, room?.phase]);
-
-    // --------------------------------------------------
-    // Load and save settings
-    // --------------------------------------------------
-
-    useEffect(() => {
-        const saved = localStorage.getItem(SETTINGS_KEY);
-
-        if (saved) {
-            try {
-                const settings = JSON.parse(saved) as Partial<GameSettings>;
-
-                if (settings.name !== undefined) setName(settings.name);
-                if (settings.mode) setMode(settings.mode);
-                if (settings.rounds !== undefined) setRounds(settings.rounds);
-                if (settings.duration !== undefined) setDuration(settings.duration);
-
-                if (settings.reflectionTime !== undefined) {
-                    setReflectionTime(settings.reflectionTime);
-                }
-
-                if (settings.maxGuesses !== undefined) {
-                    setMaxGuesses(settings.maxGuesses);
-                }
-
-                if (settings.volume !== undefined) {
-                    setVolume(Math.max(0, Math.min(1, settings.volume)));
-                }
-                if (settings.randomStart !== undefined) setRandomStart(settings.randomStart);
-                if (settings.speedScoring !== undefined) setSpeedScoring(settings.speedScoring);
-            } catch (error) {
-                console.error("[Settings] Failed to load:", error);
-                localStorage.removeItem(SETTINGS_KEY);
-            }
-        }
-
-        setSettingsLoaded(true);
-    }, []);
-
-    useEffect(() => {
-        if (!settingsLoaded) return;
-
-        const settings: GameSettings = {
-            name,
-            mode,
-            rounds,
-            duration,
-            reflectionTime,
-            maxGuesses,
-            volume,
-            randomStart,
-            speedScoring
-        };
-
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-
-        console.log("[Settings] Saved:", settings);
-    }, [
-        settingsLoaded,
-        name,
-        mode,
-        rounds,
-        duration,
-        reflectionTime,
-        maxGuesses,
-        volume,
-        randomStart,
-        speedScoring
-    ]);
-
-    const settingsPatch = (patch: Record<string, unknown>) =>
-        socketRef.current?.emit("room:settings", patch);
-
-    const kickPlayer = (id: string, playerName: string) => {
-        if (window.confirm(`Remove ${playerName} from the room?`)) {
-            socketRef.current?.emit("player:kick", { playerId: id });
-        }
-    };
-
     const renderLobbySettings = () => {
         if (!room) return null;
 
@@ -281,6 +162,8 @@ export default function App() {
                     {" · "}{room.reflectionTime}s to answer
                     {room.randomStart ? " · random start" : ""}
                     {room.speedScoring ? " · speed points" : ""}
+                    {room.speedScoring ? " · speed points" : ""}
+                    {room.hints ? " · hints" : ""}
                 </p>
             );
         }
@@ -377,8 +260,152 @@ export default function App() {
                         <b>⏱ Speed points</b>
                     </button>
                 </div>
+
+                <HintSettings
+                    enabled={room.hints}
+                    delay={room.hintDelay}
+                    interval={room.hintInterval}
+                    onEnabled={value => settingsPatch({ hints: value })}
+                    onDelay={value => settingsPatch({ hintDelay: value })}
+                    onInterval={value => settingsPatch({ hintInterval: value })}
+                />
             </div>
         );
+    };
+
+    // --------------------------------------------------
+    // Audio notification sounds
+    // --------------------------------------------------
+
+    const playGuessSound = (correct: boolean) => {
+        const ctx = soundContextRef.current;
+
+        if (!ctx || ctx.state !== "running") return;
+
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+
+        oscillator.type = correct ? "sine" : "square";
+
+        oscillator.frequency.setValueAtTime(
+            correct ? 660 : 180,
+            now
+        );
+
+        if (correct) {
+            oscillator.frequency.setValueAtTime(880, now + 0.12);
+        }
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        oscillator.start(now);
+        oscillator.stop(now + 0.32);
+    };
+
+    // --------------------------------------------------
+    // Audio volume control
+    // --------------------------------------------------
+
+    useEffect(() => {
+        const audio = audioRef.current;
+
+        if (!audio) return;
+
+        audio.volume = volume;
+    }, [volume, mediaUrl, room?.phase]);
+
+    // --------------------------------------------------
+    // Load and save settings
+    // --------------------------------------------------
+
+    useEffect(() => {
+        const saved = localStorage.getItem(SETTINGS_KEY);
+
+        if (saved) {
+            try {
+                const settings = JSON.parse(saved) as Partial<GameSettings>;
+
+                if (settings.name !== undefined) setName(settings.name);
+                if (settings.mode) setMode(settings.mode);
+                if (settings.rounds !== undefined) setRounds(settings.rounds);
+                if (settings.duration !== undefined) setDuration(settings.duration);
+
+                if (settings.reflectionTime !== undefined) {
+                    setReflectionTime(settings.reflectionTime);
+                }
+
+                if (settings.maxGuesses !== undefined) {
+                    setMaxGuesses(settings.maxGuesses);
+                }
+
+                if (settings.volume !== undefined) {
+                    setVolume(Math.max(0, Math.min(1, settings.volume)));
+                }
+                if (settings.randomStart !== undefined) setRandomStart(settings.randomStart);
+                if (settings.speedScoring !== undefined) setSpeedScoring(settings.speedScoring);
+                if (settings.hints !== undefined) setHints(settings.hints);
+                if (settings.hintDelay !== undefined) setHintDelay(settings.hintDelay);
+                if (settings.hintInterval !== undefined) setHintInterval(settings.hintInterval);
+            } catch (error) {
+                console.error("[Settings] Failed to load:", error);
+                localStorage.removeItem(SETTINGS_KEY);
+            }
+        }
+
+        setSettingsLoaded(true);
+    }, []);
+
+    useEffect(() => {
+        if (!settingsLoaded) return;
+
+        const settings: GameSettings = {
+            name,
+            mode,
+            rounds,
+            duration,
+            reflectionTime,
+            maxGuesses,
+            volume,
+            randomStart,
+            speedScoring,
+            hints,
+            hintDelay,
+            hintInterval
+        };
+
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+        console.log("[Settings] Saved:", settings);
+    }, [
+        settingsLoaded,
+        name,
+        mode,
+        rounds,
+        duration,
+        reflectionTime,
+        maxGuesses,
+        volume,
+        randomStart,
+        speedScoring,
+        hints,
+        hintDelay,
+        hintInterval
+    ]);
+
+    const settingsPatch = (patch: Record<string, unknown>) =>
+        socketRef.current?.emit("room:settings", patch);
+
+    const kickPlayer = (id: string, playerName: string) => {
+        if (window.confirm(`Remove ${playerName} from the room?`)) {
+            socketRef.current?.emit("player:kick", { playerId: id });
+        }
     };
 
     // --------------------------------------------------
@@ -806,7 +833,10 @@ export default function App() {
             reflectionTime,
             maxGuesses,
             randomStart,
-            speedScoring
+            speedScoring,
+            hints,
+            hintDelay,
+            hintInterval
         });
     };
 
@@ -1125,6 +1155,15 @@ export default function App() {
                             </button>
                         </div>
 
+                        <HintSettings
+                            enabled={hints}
+                            delay={hintDelay}
+                            interval={hintInterval}
+                            onEnabled={setHints}
+                            onDelay={setHintDelay}
+                            onInterval={setHintInterval}
+                        />
+
                         <button
                             className="primary full"
                             onClick={createRoom}
@@ -1305,6 +1344,10 @@ export default function App() {
                                           ? "Listen to the opening and guess the anime title."
                                           : "Waiting for the host to start the next round."}
                                   </p>
+
+                                  {room.phase === "playing" && room.hint && (
+                                      <div className="hint">{room.hint}</div>
+                                  )}
 
                                   {/* Hidden audio player */}
                                   <audio
@@ -1645,5 +1688,62 @@ export default function App() {
                 <span>Made for anime nights with friends.</span>
             </footer>
         </main>
+    );
+}
+
+function HintSettings(props: {
+    enabled: boolean;
+    delay: number;
+    interval: number;
+    onEnabled: (value: boolean) => void;
+    onDelay: (value: number) => void;
+    onInterval: (value: number) => void;
+}) {
+    return (
+        <>
+            <div className="modegrid">
+                <button
+                    type="button"
+                    className={props.enabled ? "choice active" : "choice"}
+                    aria-pressed={props.enabled}
+                    onClick={() => props.onEnabled(!props.enabled)}
+                >
+                    <b>💡 Hints</b>
+                    <small>
+                        {props.enabled
+                            ? "The name appears as blanks, then reveals letters."
+                            : "No hints."}
+                    </small>
+                </button>
+            </div>
+
+            {props.enabled && (
+                <div className="row">
+                    <div>
+                        <label>First hint after</label>
+                        <select
+                            value={props.delay}
+                            onChange={e => props.onDelay(Number(e.target.value))}
+                        >
+                            {[3, 5, 10, 15, 20, 30].map(n => (
+                                <option key={n} value={n}>{n} seconds</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>New letter every</label>
+                        <select
+                            value={props.interval}
+                            onChange={e => props.onInterval(Number(e.target.value))}
+                        >
+                            {[1, 2, 3, 5, 8, 10].map(n => (
+                                <option key={n} value={n}>{n} seconds</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+            )}
+        </>
     );
 }

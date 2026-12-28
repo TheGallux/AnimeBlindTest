@@ -21,6 +21,9 @@ export type RoomSettings = {
     maxGuesses: number;
     randomStart: boolean;
     speedScoring: boolean;
+    hints: boolean;
+    hintDelay: number;
+    hintInterval: number;
 };
 
 // ============================================================
@@ -58,7 +61,10 @@ export function sanitizeSettings(input: any): RoomSettings {
         reflectionTime: Math.max(10, Math.min(60, Number(s.reflectionTime) || 30)),
         maxGuesses: Math.max(0, Math.min(20, Number(s.maxGuesses) || 0)),
         randomStart: !!s.randomStart,
-        speedScoring: !!s.speedScoring
+        speedScoring: !!s.speedScoring,
+        hints: !!s.hints,
+        hintDelay: Math.max(1, Math.min(120, Number(s.hintDelay) || 10)),
+        hintInterval: Math.max(1, Math.min(60, Number(s.hintInterval) || 3))
     };
 }
 
@@ -66,7 +72,7 @@ export function sanitizeSettings(input: any): RoomSettings {
 // SCORING
 // ============================================================
 
-// Starts at the reflection length, loses 1 point per second, never below 1.
+// Starts at the excerpt length, loses 1 point per second, never below 1.
 export function speedPoints(duration: number, elapsedMs: number): number {
     const elapsed = Math.max(0, Math.floor(elapsedMs / 1000));
 
@@ -288,6 +294,53 @@ export function getAnimeSuggestions(
         )
         .slice(0, 5)
         .map(result => result.franchise);
+}
+
+// ============================================================
+// HINTS
+// ============================================================
+
+// At most this share of the letters is ever revealed, so the hint
+// never gives the whole answer away.
+export const HINT_MAX_REVEALED_RATIO = 0.6;
+
+// Letters and digits are hidden; spaces and punctuation stay visible.
+export function isHintLetter(char: string): boolean {
+    return /[\p{L}\p{N}]/u.test(char);
+}
+
+// The positions of the hidden characters, in a random reveal order.
+export function hintOrder(
+    name: string,
+    rng: () => number = Math.random
+): number[] {
+    const positions: number[] = [];
+
+    Array.from(name).forEach((char, index) => {
+        if (isHintLetter(char)) positions.push(index);
+    });
+
+    // Fisher-Yates shuffle
+    for (let i = positions.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+
+        [positions[i], positions[j]] = [positions[j], positions[i]];
+    }
+
+    return positions;
+}
+
+export function maxHintLetters(total: number): number {
+    return Math.floor(total * HINT_MAX_REVEALED_RATIO);
+}
+
+// "ONE PIECE" with nothing revealed becomes "___ _____".
+export function maskName(name: string, revealed: ReadonlySet<number>): string {
+    return Array.from(name)
+        .map((char, index) =>
+            !isHintLetter(char) || revealed.has(index) ? char : "_"
+        )
+        .join("");
 }
 
 // ============================================================

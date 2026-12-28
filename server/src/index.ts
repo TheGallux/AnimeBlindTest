@@ -15,7 +15,10 @@ import {
     pickFranchise,
     roomCode,
     sanitizeSettings,
-    speedPoints
+    speedPoints,
+    hintOrder,
+    maxHintLetters,
+    maskName
 } from "./logic.js";
 import { fetchMedia, pruneAudioCache } from "./media.js";
 
@@ -87,6 +90,11 @@ type Room = {
     roundStartedAt?: number;
     lastActivity: number;
     closed: boolean;
+    hints: boolean;
+    hintDelay: number;
+    hintInterval: number;
+    hint: string | null;
+    hintTimer?: ReturnType<typeof setTimeout>;
 };
 
 // ============================================================
@@ -316,6 +324,10 @@ const publicRoom = (r: Room) => ({
     reflectionTime: r.reflectionTime,
     randomStart: r.randomStart,
     speedScoring: r.speedScoring,
+    hints: r.hints,
+    hintDelay: r.hintDelay,
+    hintInterval: r.hintInterval,
+    hint: r.phase === "playing" ? r.hint : null,
 });
 
 function emitRoom(r: Room) {
@@ -743,6 +755,36 @@ function clearTimer(r: Room) {
         clearTimeout(r.timer);
         r.timer = undefined;
     }
+
+    if (r.hintTimer) {
+        clearTimeout(r.hintTimer);
+        r.hintTimer = undefined;
+    }
+}
+
+function startHints(r: Room) {
+    r.hint = null;
+
+    if (!r.hints || !r.theme) return;
+
+    const name = r.theme.anime;
+    const order = hintOrder(name);
+    const limit = maxHintLetters(order.length);
+    let revealed = 0;
+
+    const step = () => {
+        if (r.closed || r.phase !== "playing") return;
+
+        r.hint = maskName(name, new Set(order.slice(0, revealed)));
+        emitRoom(r);
+
+        if (revealed < limit) {
+            revealed++;
+            r.hintTimer = setTimeout(step, r.hintInterval * 1000);
+        }
+    };
+
+    r.hintTimer = setTimeout(step, r.hintDelay * 1000);
 }
 
 const ROOM_EMPTY_TTL = 5 * 60 * 1000;      // nobody connected
@@ -830,6 +872,7 @@ function startRound(r: Room) {
 
     r.phase = "playing";
     r.roundStartedAt = Date.now();
+    startHints(r);
     r.deadline = Date.now() + r.reflectionTime * 1000;
 
     io.to(r.code).emit("round:started", {
@@ -878,7 +921,7 @@ io.on("connection", socket => {
 
     socket.on(
         "room:create",
-        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses, randomStart, speedScoring }: any) => {
+        ({ name, mode, totalRounds, duration, reflectionTime, maxGuesses, randomStart, speedScoring, hints, hintDelay, hintInterval }: any) => {
 
             const clean = String(name || "")
             .trim()
@@ -911,7 +954,10 @@ io.on("connection", socket => {
                 queue: [],
                 preparing: false,
                 lastActivity: Date.now(),
-                closed: false
+                closed: false,
+                hints,
+                hintDelay,
+                hintInterval
             };
 
             r.players.set(host.id, host);
@@ -1450,6 +1496,9 @@ io.on("connection", socket => {
             maxGuesses: r.maxGuesses,
             randomStart: r.randomStart,
             speedScoring: r.speedScoring,
+            hints: r.hints,
+            hintDelay: r.hintDelay,
+            hintInterval: r.hintInterval,
             ...patch
         });
 
