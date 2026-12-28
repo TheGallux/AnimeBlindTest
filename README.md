@@ -1,216 +1,267 @@
 # 🎵 Anime Opening Blind Test
 
-A private multiplayer anime opening quiz where you and your friends compete to identify anime franchises from their opening themes.
+A private, multiplayer anime opening quiz for playing with friends. Create a room, invite other players, listen to anime openings, and compete to identify the anime behind each theme.
 
-Built with React, TypeScript, Node.js, Express and Socket.IO, using the [AnimeThemes API](https://animethemes.moe/) for music data.
+The application uses a React + TypeScript frontend and a Node.js + Express + Socket.IO backend. Anime and opening-theme information is retrieved from the [AnimeThemes GraphQL API](https://graphql.animethemes.moe/).
 
-## ✨ Features
+## Features
 
-- **Private multiplayer rooms** — Create a room and invite friends using a room code.
-- **No registration required** — Players join with a username.
-- **Two game modes:**
-  - **First to guess:** The first player to guess correctly wins the round.
-  - **Everyone guesses:** All players can submit guesses and earn points.
-- **Customizable games:**
-  - Number of rounds.
-  - Music excerpt duration.
-  - Time to think.
-  - Maximum guesses per player.
-- **Anime franchise selection** — Configure which anime franchises are eligible.
-- **Random opening selection** — Franchises are selected randomly, avoiding repeats until the available pool has been used.
-- **Audio controls** — Adjust volume and replay the current opening.
-- **Autocomplete** — Get suggestions while typing your answer.
+- **Private multiplayer rooms** — Create a room and let friends join with its room code.
+- **Configurable anime pool** — Choose which anime franchises are eligible for a game.
+- **Random opening selection** — Openings are selected from the configured anime pool.
+- **Audio controls** — Control playback volume and replay the current opening.
+- **Answer suggestions** — Autocomplete helps players find the answer they want to submit.
+- **Live scores and leaderboard** — Follow player scores during the game.
 - **Reconnection support** — Players can reconnect after a temporary disconnection.
-- **Live leaderboard** — Track scores throughout the game.
 - **Play again** — Start another game in the same room.
-- **Local settings** — Player preferences are saved in the browser.
+- **Local player settings** — Player preferences are stored in the browser.
 
-## 🛠️ Tech Stack
+## Tech stack
 
-### Frontend
-- React
-- TypeScript
-- Vite
-- Socket.IO Client
+| Area | Technologies |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite |
+| Realtime communication | Socket.IO |
+| Backend | Node.js, Express, TypeScript |
+| Anime and theme data | AnimeThemes GraphQL API |
+| Containerization | Docker, Docker Compose |
+| Audio processing | FFmpeg |
 
-### Backend
-- Node.js
-- Express
-- TypeScript
-- Socket.IO
+## Requirements
 
-### Data
-- [AnimeThemes API](https://animethemes.moe/)
-- AnimeThemes GraphQL API
+For local development:
 
-## 📋 Requirements
+- Node.js 18 or newer
+- npm
 
-- Node.js 18 or newer.
-- npm.
-- Git (optional).
+For the Docker launcher and public tunnel:
 
-## 🚀 Installation
+- Docker Engine
+- Docker Compose plugin (`docker compose`)
+- `cloudflared` (Cloudflare Tunnel)
+- `curl`
 
-Clone the repository:
+Python 3 and `curl` are also needed to use the optional anime configuration helper (`config/add_anime.py`).
+
+## Getting started
+
+### 1. Get the project
 
 ```bash
-git clone TheGallux/AnimeBlindTest
+git clone https://github.com/TheGallux/AnimeBlindTest.git
 cd AnimeBlindTest
 ```
 
-Install dependencies:
+### 2. Install dependencies
+
+The root `package.json` defines npm workspaces for the frontend and backend, so install dependencies once from the project root:
 
 ```bash
 npm install
 ```
 
-Install frontend dependencies:
+### 3. Start the development servers
 
 ```bash
-cd client
-npm install
+npm run dev
 ```
 
-Install backend dependencies:
+This starts both services:
+
+- Frontend (Vite): http://localhost:5173
+- Backend (Express): http://localhost:3001
+
+Open the frontend URL in your browser. Keep the terminal running while you play.
+
+You can also start each service separately:
 
 ```bash
-cd ../server
-npm install
+# Terminal 1 — backend
+npm run dev --workspace=server
+
+# Terminal 2 — frontend
+npm run dev --workspace=client
 ```
 
-## ⚙️ Configuration
+## Configuration
 
-Anime selection is configured locally.
+The anime pool is configured in:
 
-Edit the configuration file in the project to specify which anime franchises are available.
+```text
+config/anime-list.json
+```
 
-Each franchise can contain:
-- Alternative names.
-- AnimeThemes slugs corresponding to its different seasons or adaptations.
+The configuration controls which anime franchises can be selected for a game. Anime entries can group multiple AnimeThemes slugs under one franchise and define alternative names that players may use when answering.
 
-Example:
+A simplified example:
 
 ```json
 {
-  "Attack on Titan": {
-    "alternative_names": [
-      "Shingeki no Kyojin",
-      "AoT"
-    ],
-    "slugs": [
-      "shingeki_no_kyojin",
-      "shingeki_no_kyojin_season_2"
-    ]
-  }
+  "selection": {
+    "strategy": "uniform_anime",
+    "openingStrategy": "random"
+  },
+  "anime": [
+    {
+      "Attack on Titan": {
+        "alternative_names": [
+          "Shingeki no Kyojin",
+          "AoT"
+        ],
+        "slugs": [
+          "shingeki_no_kyojin",
+          "shingeki_no_kyojin_season_2"
+        ]
+      }
+    }
+  ]
 }
 ```
 
-The application uses this configuration to determine which franchises can appear in a game.
+Keep the existing configuration structure when editing your own list. The example above is illustrative; the repository's `config/anime-list.json` is the authoritative starting point.
 
-## ▶️ Running the Application
+### Add anime with the helper script
 
-Start the backend:
-
-```bash
-cd server
-npm run dev
-```
-
-In another terminal, start the frontend:
+The optional interactive helper searches AnimeThemes and adds selected anime slugs and alternative titles to the configuration file:
 
 ```bash
-cd client
-npm run dev
+python3 config/add_anime.py
 ```
 
-Open the application:
+The helper requires `curl` and access to the AnimeThemes GraphQL API. It updates `config/anime-list.json` and avoids adding duplicate slugs or alternative names.
+
+## Docker
+
+### Production mode
+
+Build and start the application:
+
+```bash
+docker compose up -d --build
+```
+
+The application is exposed on:
 
 ```text
-http://localhost:5173
+http://localhost:3001
 ```
 
-The backend runs on port `3001`, while Vite serves the frontend on port `5173`.
-
-## 🌍 Playing With Friends (Cloudflare Tunnel)
-
-The application can be shared over the internet without opening ports on your router.
-
-Install [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
+Useful commands:
 
 ```bash
-cloudflared tunnel --url http://localhost:5173
+# Follow application logs
+docker compose logs -f
+
+# Stop and remove containers
+docker compose down
 ```
 
-Cloudflare will generate a public URL similar to:
+The Compose configuration mounts `./config` and `./data` into the container. This keeps your anime configuration editable on the host and preserves the AnimeThemes cache across container rebuilds and restarts.
 
-```text
-https://example.trycloudflare.com
+### Development mode
+
+The development Compose override starts the backend with TypeScript watch mode and the frontend with Vite hot reload:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-Share this URL with your friends.
+The development frontend is available at http://localhost:5173.
 
-**Important:** Quick Tunnels generate a temporary URL. The URL may change when the tunnel restarts.
+## Share a game over the internet
 
-Anyone who obtains the URL may be able to access the application. Do not treat a room code as a security boundary.
+The project includes `launch.sh`, which starts the Docker services and creates a temporary public URL using Cloudflare Tunnel.
 
-## 🎮 How to Play
+Production mode:
 
-1. Open the website.
-2. Enter a username.
-3. Create a room or join an existing room using its code.
-4. The host configures the game settings.
-5. The host starts the game.
-6. Listen to the opening and guess the anime franchise.
-7. Earn points by answering correctly.
-8. Check the leaderboard when the game ends.
+```bash
+./launch.sh
+```
 
-Only the host can control certain game actions, including starting rounds and managing the game.
+Development mode:
 
-## 📁 Project Structure
+```bash
+./launch.sh dev
+```
+
+The script checks that Docker, Docker Compose, `cloudflared`, and `curl` are available, waits for the application to become healthy, then starts the tunnel. Press `Ctrl+C` to stop the tunnel and containers.
+
+In production mode, the tunnel points to the backend on port `3001`. In development mode, it points to the Vite frontend on port `5173`.
+
+Cloudflare Quick Tunnel URLs are temporary and may change when the script is restarted. Anyone who has the public URL may be able to access the application; do not treat a room code as a security boundary.
+
+## Project structure
 
 ```text
 .
+├── docker-compose.dev.yml   # Development Compose overrides
+├── docker-compose.yml       # Production Compose configuration
+├── Dockerfile               # Container image definition
+├── launch.sh                # Docker + Cloudflare Tunnel launcher
+├── package.json             # Root npm workspace and scripts
+├── package-lock.json
 ├── client/
-│   ├── src/
-│   │   ├── App.tsx
-│   │   └── ...
+│   ├── index.html
 │   ├── package.json
-│   └── vite.config.ts
-│
+│   ├── vite.config.ts
+│   └── src/
+│       ├── App.tsx           # Main React application
+│       ├── main.tsx          # Frontend entry point
+│       └── style.css
 ├── server/
-│   ├── src/
-│   │   └── index.ts
-│   └── package.json
-│
+│   ├── package.json
+│   └── src/
+│       └── index.ts          # Express and Socket.IO server
 ├── config/
-│   └── ...
-│
-└── README.md
+│   ├── add_anime.py          # Interactive AnimeThemes configuration helper
+│   └── anime-list.json       # Configured anime pool
+└── data/
+    └── animethemes-cache.json
 ```
 
-## 🔌 AnimeThemes API
+## Scripts
 
-The application retrieves anime opening information through the AnimeThemes GraphQL API:
+Run these commands from the repository root unless noted otherwise.
+
+| Command | Description |
+| --- | --- |
+| `npm install` | Install dependencies for the npm workspaces |
+| `npm run dev` | Start frontend and backend in development mode |
+| `npm run build` | Build the frontend and compile the backend |
+| `npm start` | Start the compiled backend |
+| `./launch.sh` | Start Docker production mode and a Cloudflare Quick Tunnel |
+| `./launch.sh dev` | Start Docker development mode and a Cloudflare Quick Tunnel |
+| `python3 config/add_anime.py` | Search for and add anime to the configuration |
+
+After building, the backend starts from `server/dist/index.js`. The production Docker image builds the frontend and serves the application through the backend container.
+
+## AnimeThemes API and media
+
+Anime metadata and opening-theme information come from the AnimeThemes GraphQL API:
 
 ```text
 https://graphql.animethemes.moe/
 ```
 
-The API provides:
-- Anime titles.
-- Opening theme names.
-- Song information.
-- Audio/video source URLs.
+The application relies on the availability of AnimeThemes and its media hosts for theme information and playback. If the external service or a media source is unavailable, some anime entries or audio may not load as expected.
 
-The application uses the available media sources for audio playback.
+## Notes
 
-Media availability depends on the AnimeThemes service and its hosting infrastructure.
-
-## ⚠️ Notes
-
-- This project is intended for private use with friends.
+- This project is intended for private games with friends.
 - No user registration is required.
-- Player settings are stored locally in the browser.
-- The backend manages rooms, players, game state and scoring.
-- Audio availability depends on external AnimeThemes servers.
-- This project is not affiliated with AnimeThemes or the anime publishers.
+- Player preferences are stored locally in the browser.
+- The backend manages rooms, players, game state, and scoring.
+- The AnimeThemes service and anime rights holders are independent of this project.
+- This project is not affiliated with AnimeThemes or any anime publisher.
+
+## License
+
+Copyright (C) 2026 Clément CHOLLET
+
+This project is open source and can be self-hosted by anyone under the terms of the GNU Affero General Public License v3.0.
+
+However, independently hosted instances are not operated or controlled by the original developer.
+
+If you play on a third-party instance, its operator is responsible for its data collection, storage, processing, and privacy practices.
+
+Do not assume that third-party instances follow the same privacy practices as the original instance. Always check who operates the service before sharing personal information.
