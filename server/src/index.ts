@@ -3,11 +3,9 @@ import cors from "cors";
 import { createServer } from "http";
 import { Server, Socket } from "socket.io";
 import { randomUUID, randomBytes } from "node:crypto";
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Readable } from "node:stream";
 import {
     type AnimeConfig,
     type AnimeConfigEntry,
@@ -19,6 +17,7 @@ import {
     sanitizeSettings,
     speedPoints
 } from "./logic.js";
+import { fetchMedia, pruneAudioCache } from "./media.js";
 
 // How many upcoming clips are prepared in advance.
 const PRELOAD_AHEAD = 3;
@@ -60,7 +59,6 @@ type AnimeData = {
 type QueuedClip = {
     token: string;
     theme: Theme;
-    start: number;
     promise: Promise<{ buffer: Buffer; type: string }>;
     ready: Set<string>;
 };
@@ -684,125 +682,8 @@ async function chooseTheme(r: Room): Promise<Theme> {
 }
 
 // ============================================================
-// MEDIA CLIPS (ffmpeg) AND PRELOAD QUEUE
+// PRELOAD QUEUE
 // ============================================================
-
-async function runFfmpeg(
-    url: string,
-    seconds: number,
-    start: number
-): Promise<{ buffer: Buffer; type: string }> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 120000);
-
-    try {
-        const response = await fetch(url, {
-            headers: { "User-Agent": "Mozilla/5.0" },
-            signal: controller.signal
-        });
-
-        if (!response.ok || !response.body) {
-            throw new Error(`Source HTTP ${response.status}`);
-        }
-
-        return await new Promise((resolve, reject) => {
-            const ffmpeg = spawn("ffmpeg", [
-                "-v", "error",
-                "-i", "pipe:0",
-                "-ss", String(start),
-                "-t", String(seconds),
-                "-vn",
-                "-c:a", "libmp3lame",
-                "-b:a", "128k",
-                "-f", "mp3",
-                "pipe:1"
-            ]);
-
-            const chunks: Buffer[] = [];
-            let stderr = "";
-
-            controller.signal.addEventListener("abort", () =>
-                                               ffmpeg.kill("SIGKILL")
-                                              );
-
-                                              ffmpeg.stdout.on("data", chunk => chunks.push(chunk));
-                                              ffmpeg.stderr.on("data", chunk => { stderr += chunk; });
-                                              ffmpeg.stdin.on("error", () => {}); // ffmpeg closes stdin early: expected
-
-                                              ffmpeg.on("error", reject);
-
-                                              ffmpeg.on("close", code => {
-                                                  if (code === 0 && chunks.length > 0) {
-                                                      resolve({ buffer: Buffer.concat(chunks), type: "audio/mpeg" });
-                                                  } else {
-                                                      reject(new Error(`ffmpeg exited with ${code}: ${stderr}`));
-                                                  }
-
-                                                  controller.abort(); // stop downloading the rest of the file
-                                              });
-
-                                              Readable.fromWeb(response.body as any)
-                                              .on("error", () => {})
-                                              .pipe(ffmpeg.stdin);
-        });
-    } finally {
-        clearTimeout(timeout);
-    }
-}
-
-// Only one clip is prepared at a time, so the CDN never sees parallel requests.
-let mediaChain: Promise<unknown> = Promise.resolve();
-
-function limited<T>(job: () => Promise<T>): Promise<T> {
-    const run = mediaChain.then(job, job);
-    mediaChain = run.catch(() => {});
-    return run;
-}
-
-function fetchMedia(
-    url: string,
-    seconds: number,
-    start: number
-): Promise<{ buffer: Buffer; type: string }> {
-    return limited(async () => {
-        let currentStart = start;
-        let lastError: unknown;
-
-        for (let attempt = 1; attempt <= 3; attempt++) {
-            try {
-                const result = await runFfmpeg(url, seconds, currentStart);
-
-                // 128 kbps = 16000 bytes/s. Much shorter means we started past the end.
-                const tooShort =
-                    currentStart > 0 &&
-                    result.buffer.length < seconds * 16000 * 0.6;
-
-                if (tooShort && attempt < 3) {
-                    currentStart = Math.floor(currentStart / 2);
-                    throw new Error("clip too short, starting earlier");
-                }
-
-                console.log(
-                    `[Media] OK start=${currentStart}s ` +
-                        `size=${Math.round(result.buffer.length / 1024)}KB ${url}`
-                );
-
-                return result;
-            } catch (e) {
-                lastError = e;
-
-                console.warn(
-                    `[Media] Attempt ${attempt}/3 (start=${currentStart}s) failed for ${url}: ` +
-                        String(e).slice(0, 300)
-                );
-
-                await sleep(1500 * attempt);
-            }
-        }
-
-        throw lastError;
-    });
-}
 
 function sendPreload(socket: Socket, r: Room) {
     for (const clip of r.queue) {
@@ -811,16 +692,6 @@ function sendPreload(socket: Socket, r: Room) {
             url: `/media/${r.code}/${clip.token}`
         });
     }
-}
-
-const OPENING_LENGTH_GUESS = 80; // seconds, most openings are about 90
-
-function pickStart(r: Room, theme: Theme): number {
-    if (!r.randomStart) return theme.start;
-
-    const maxStart = Math.max(0, OPENING_LENGTH_GUESS - r.duration);
-
-    return Math.floor(Math.random() * (maxStart + 1));
 }
 
 async function fillQueue(r: Room) {
@@ -839,13 +710,12 @@ async function fillQueue(r: Room) {
             if (r.closed) break;
 
             const token = randomBytes(16).toString("hex");
-            const start = pickStart(r, theme);
 
-            const promise = fetchMedia(theme.url, r.duration, start);
+            const promise = fetchMedia(theme.url, r.duration, r.randomStart, theme.start);
             promise.catch(() => {});
 
             r.lastAnime = theme.franchise;
-            r.queue.push({ token, theme, start, promise, ready: new Set() });
+            r.queue.push({ token, theme, promise, ready: new Set() });
 
             io.to(r.code).emit("media:preload", {
                 id: token,
@@ -1644,7 +1514,7 @@ app.get("/media/:code/:token", async (req, res) => {
         res.end(buffer);
     } catch {
         // Let the client's "Retry download" trigger a fresh attempt.
-        clip.promise = fetchMedia(clip.theme.url, r.duration, clip.start);
+        clip.promise = fetchMedia(clip.theme.url, r.duration, r.randomStart, clip.theme.start);
         clip.promise.catch(() => {});
         res.status(502).end();
     }
