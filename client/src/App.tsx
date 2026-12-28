@@ -53,6 +53,7 @@ type GameSettings = {
 
 const RECONNECT_KEY = "animeBlindTestReconnect";
 const SETTINGS_KEY = "animeBlindTestSettings";
+const SOURCE_URL = "https://github.com/TheGallux/AnimeBlindTest";
 
 export default function App() {
     // --------------------------------------------------
@@ -1685,7 +1686,14 @@ export default function App() {
 
             <footer>
                 <span>OP BLIND TEST</span>
-                <span>Made for anime nights with friends.</span>
+
+                <span>
+                    Made for anime nights with friends.
+                    {" · "}
+                    <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+                        Source code
+                    </a>
+                </span>
             </footer>
         </main>
     );
