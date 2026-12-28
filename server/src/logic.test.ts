@@ -4,7 +4,10 @@ import {
     ROOM_CODE_LENGTH,
     editDistance,
     getAnimeSuggestions,
+    hintOrder,
     isCorrectAnswer,
+    maskName,
+    maxHintLetters,
     maxTypos,
     normalizeAnswer,
     pickFranchise,
@@ -198,7 +201,10 @@ describe("sanitizeSettings", () => {
             reflectionTime: 30,
             maxGuesses: 0,
             randomStart: false,
-            speedScoring: false
+            speedScoring: false,
+            hints: false,
+            hintDelay: 10,
+            hintInterval: 3
         });
 
         expect(sanitizeSettings(undefined).totalRounds).toBe(10);
@@ -225,6 +231,18 @@ describe("sanitizeSettings", () => {
     it("accepts numeric strings and rejects garbage", () => {
         expect(sanitizeSettings({ totalRounds: "7" }).totalRounds).toBe(7);
         expect(sanitizeSettings({ maxGuesses: "abc" }).maxGuesses).toBe(0);
+    });
+
+    it("clamps the hint timings", () => {
+        const low = sanitizeSettings({ hintDelay: -4, hintInterval: 0.2 });
+
+        expect(low.hintDelay).toBe(1);
+        expect(low.hintInterval).toBe(1);
+
+        const high = sanitizeSettings({ hintDelay: 9999, hintInterval: 9999 });
+
+        expect(high.hintDelay).toBe(120);
+        expect(high.hintInterval).toBe(60);
     });
 
     it("only accepts known modes", () => {
@@ -299,5 +317,55 @@ describe("pickFranchise", () => {
 
     it("throws when nothing is playable", () => {
         expect(() => pickFranchise([], new Set(), undefined)).toThrow();
+    });
+});
+
+
+describe("hints", () => {
+    it("hides every letter but keeps spaces", () => {
+        expect(maskName("ONE PIECE", new Set())).toBe("___ _____");
+    });
+
+    it("reveals the chosen positions", () => {
+        expect(maskName("ONE PIECE", new Set([0, 4]))).toBe("O__ P____");
+    });
+
+    it("keeps punctuation visible", () => {
+        expect(maskName("Fate/Zero", new Set())).toBe("____/____");
+        expect(maskName("Re:Zero", new Set())).toBe("__:____");
+        expect(maskName("K-On!", new Set())).toBe("_-__!");
+    });
+
+    it("hides digits too", () => {
+        expect(maskName("Mob Psycho 100", new Set())).toBe("___ ______ ___");
+    });
+
+    it("handles characters outside the basic plane", () => {
+        expect(maskName("𠮷野家", new Set())).toBe("___");
+        expect(maskName("𠮷野家", new Set([1]))).toBe("_野_");
+    });
+
+    it("orders only the letter positions, each once", () => {
+        const order = hintOrder("ONE PIECE", seeded(7));
+
+        expect([...order].sort((a, b) => a - b)).toEqual([0, 1, 2, 4, 5, 6, 7, 8]);
+    });
+
+    it("is reproducible with the same random source", () => {
+        expect(hintOrder("Attack on Titan", seeded(3)))
+            .toEqual(hintOrder("Attack on Titan", seeded(3)));
+    });
+
+    it("never reveals the whole name", () => {
+        for (let total = 0; total <= 60; total++) {
+            const limit = maxHintLetters(total);
+
+            expect(limit).toBeLessThanOrEqual(total);
+            if (total > 0) expect(limit).toBeLessThan(total);
+        }
+
+        expect(maxHintLetters(8)).toBe(4);
+        expect(maxHintLetters(1)).toBe(0);
+        expect(maxHintLetters(2)).toBe(1);
     });
 });
