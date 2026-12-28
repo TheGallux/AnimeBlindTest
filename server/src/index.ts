@@ -997,6 +997,8 @@ function getRoom(socket: Socket): Room | undefined {
 // ============================================================
 
 io.on("connection", socket => {
+    let failedJoins = 0;
+    let joinBlockedUntil = 0;
 
     // --------------------------------------------------------
     // CREATE ROOM
@@ -1084,6 +1086,10 @@ io.on("connection", socket => {
         "room:join",
         ({ code, name }: any) => {
 
+            if (Date.now() < joinBlockedUntil) {
+                return error(socket, "Too many attempts. Wait a minute.");
+            }
+
             const r = rooms.get(
                 String(code || "").toUpperCase()
             );
@@ -1093,6 +1099,10 @@ io.on("connection", socket => {
             .slice(0, 20);
 
             if (!r) {
+                if (++failedJoins >= 8) {
+                    joinBlockedUntil = Date.now() + 60_000;
+                    failedJoins = 0;
+                }
                 return error(socket, "Room not found.");
             }
 
