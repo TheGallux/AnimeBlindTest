@@ -8,6 +8,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
+import {
+    type AnimeConfig,
+    type AnimeConfigEntry,
+    type Mode,
+    getAnimeSuggestions,
+    isCorrectAnswer,
+    pickFranchise,
+    roomCode,
+    sanitizeSettings,
+    speedPoints
+} from "./logic.js";
 
 // How many upcoming clips are prepared in advance.
 const PRELOAD_AHEAD = 3;
@@ -16,7 +27,6 @@ const PRELOAD_AHEAD = 3;
 // TYPES
 // ============================================================
 
-type Mode = "first" | "everyone";
 type Phase = "lobby" | "loading" | "between" | "playing" | "finished";
 
 type Player = {
@@ -46,13 +56,6 @@ type AnimeData = {
     themes: Theme[];
     imageUrl: string | null;
 };
-
-type AnimeConfigEntry = {
-    alternative_names: string[];
-    slugs: string[];
-};
-
-type AnimeConfig = Record<string, AnimeConfigEntry>;
 
 type QueuedClip = {
     token: string;
@@ -279,208 +282,6 @@ function createPlayer(name: string, socketId: string): Player {
     };
 }
 
-function normalizeAnswer(value: string): string {
-    return value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-function tokenize(value: string): string[] {
-    return value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .split(" ")
-    .filter(Boolean);
-}
-
-// Smallest edit distance between `query` and ANY substring of `text`.
-function approxSubstringDistance(query: string, text: string): number {
-    let prev: number[] = new Array(text.length + 1).fill(0);
-
-    for (let i = 1; i <= query.length; i++) {
-        const curr: number[] = [i];
-
-        for (let j = 1; j <= text.length; j++) {
-            const cost = query[i - 1] === text[j - 1] ? 0 : 1;
-
-            curr[j] = Math.min(
-                prev[j] + 1,
-                curr[j - 1] + 1,
-                prev[j - 1] + cost
-            );
-        }
-
-        prev = curr;
-    }
-
-    return Math.min(...prev);
-}
-
-// Every query word must be the start of a different title word.
-function wordPrefixMatch(queryTokens: string[], nameTokens: string[]): boolean {
-    const used = new Set<number>();
-
-    return queryTokens.every(q => {
-        const index = nameTokens.findIndex(
-            (t, i) => !used.has(i) && t.startsWith(q)
-        );
-
-        if (index === -1) return false;
-
-        used.add(index);
-        return true;
-    });
-}
-
-function getAnimeSuggestions(input: string): string[] {
-    const queryTokens = tokenize(input);
-    const query = queryTokens.join("");
-
-    if (query.length < 3) {
-        return [];
-    }
-
-    // Loose cap so pure gibberish doesn't return 5 random titles.
-    // Remove this line (and the check below) to always show 5.
-    const maxDistance = Math.ceil(query.length / 2);
-
-    const results: {
-        franchise: string;
-        distance: number;
-        rank: number;
-        length: number;
-    }[] = [];
-
-    for (const [franchise, entry] of Object.entries(animeConfig)) {
-        let best:
-            | { distance: number; rank: number; length: number }
-        | undefined;
-
-        for (const name of [franchise, ...entry.alternative_names]) {
-            const nameTokens = tokenize(name);
-            const compact = nameTokens.join("");
-
-            if (!compact) continue;
-
-            const candidate = {
-                distance: approxSubstringDistance(query, compact),
-                // Tie-breaker: 0 = starts with it, 1 = word starts, 2 = other
-                rank: compact.startsWith(query)
-                    ? 0
-                    : wordPrefixMatch(queryTokens, nameTokens)
-                        ? 1
-                        : 2,
-                        length: compact.length
-            };
-
-            if (
-                !best ||
-                candidate.distance < best.distance ||
-            (candidate.distance === best.distance &&
-             (candidate.rank < best.rank ||
-              (candidate.rank === best.rank &&
-               candidate.length < best.length)))
-            ) {
-                best = candidate;
-            }
-        }
-
-        if (best && best.distance <= maxDistance) {
-            results.push({ franchise, ...best });
-        }
-    }
-
-    return results
-    .sort(
-        (a, b) =>
-            a.distance - b.distance ||
-            a.rank - b.rank ||
-            a.length - b.length
-    )
-    .slice(0, 5)
-    .map(result => result.franchise);
-}
-
-// Edit distance that also counts swapped neighbours ("naurto") as one typo.
-function editDistance(a: string, b: string, limit: number): number {
-    if (Math.abs(a.length - b.length) > limit) return limit + 1;
-
-    const d: number[][] = Array.from(
-        { length: a.length + 1 },
-        () => new Array(b.length + 1).fill(0)
-    );
-
-    for (let i = 0; i <= a.length; i++) d[i][0] = i;
-    for (let j = 0; j <= b.length; j++) d[0][j] = j;
-
-    for (let i = 1; i <= a.length; i++) {
-        for (let j = 1; j <= b.length; j++) {
-            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-
-            d[i][j] = Math.min(
-                d[i - 1][j] + 1,
-                d[i][j - 1] + 1,
-                d[i - 1][j - 1] + cost
-            );
-
-            if (
-                i > 1 && j > 1 &&
-                a[i - 1] === b[j - 2] &&
-            a[i - 2] === b[j - 1]
-            ) {
-                d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-            }
-        }
-    }
-
-    return d[a.length][b.length];
-}
-
-// How many typos a name of this length tolerates.
-function maxTypos(length: number): number {
-    if (length <= 4) return 0;
-    if (length <= 8) return 1;
-    if (length <= 15) return 2;
-    return 3;
-}
-
-function isCorrectAnswer(guess: string, franchise: string): boolean {
-    const normalizedGuess = normalizeAnswer(guess);
-
-    if (!normalizedGuess) return false;
-
-    let answerBest = Infinity;
-    let otherBest = Infinity;
-
-    for (const [name, entry] of Object.entries(animeConfig)) {
-        for (const candidate of [name, ...entry.alternative_names]) {
-            const normalized = normalizeAnswer(candidate);
-
-            if (!normalized) continue;
-
-            const limit = maxTypos(normalized.length);
-            const distance = editDistance(normalizedGuess, normalized, limit);
-
-            if (distance > limit) continue;
-
-            if (name === franchise) {
-                answerBest = Math.min(answerBest, distance);
-            } else {
-                otherBest = Math.min(otherBest, distance);
-            }
-        }
-    }
-
-    // Correct only if the answer is at least as close as any other franchise.
-    return answerBest !== Infinity && answerBest <= otherBest;
-}
-
-const roomCode = () =>
-    Math.random().toString(36).slice(2, 8).toUpperCase();
-
 function allReady(r: Room): boolean {
     const clip = r.queue[0];
     if (!clip) return false;
@@ -596,7 +397,9 @@ async function fetchAnime(slug: string): Promise<AnimeData> {
             const response = await fetch(GRAPHQL_URL, {
                 method: "POST",
                 headers: {
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "AnimeBlindTest/1.0"
                 },
                 body: payload,
                 signal: AbortSignal.timeout(30000)
@@ -864,54 +667,18 @@ async function chooseTheme(r: Room): Promise<Theme> {
         );
     }
 
-    // Only franchises with playable openings.
-    const playableFranchises = [...franchiseThemes.entries()]
-    .filter(([, themes]) => themes.length > 0);
+    const playable = [...franchiseThemes.entries()].filter(([, t]) => t.length > 0);
 
-    if (playableFranchises.length === 0) {
-        throw new Error("No playable franchises found.");
-    }
-
-    // Franchises not yet used in this cycle.
-    let available = playableFranchises.filter(
-        ([franchise]) => !r.usedFranchises.has(franchise)
+    const selectedFranchise = pickFranchise(
+        playable.map(([franchise]) => franchise),
+        r.usedFranchises,
+        r.lastAnime
     );
 
-    // Start a new cycle when every franchise has appeared.
-    if (available.length === 0) {
-        r.usedFranchises.clear();
+    const themes = franchiseThemes.get(selectedFranchise)!;
+    const selectedTheme = themes[Math.floor(Math.random() * themes.length)];
 
-        available = playableFranchises.filter(
-            ([franchise]) => franchise !== r.lastAnime
-        );
-
-        if (available.length === 0) {
-            available = playableFranchises;
-        }
-    }
-
-    // Avoid consecutive repeats whenever possible.
-    if (available.length > 1) {
-        available = available.filter(
-            ([franchise]) => franchise !== r.lastAnime
-        );
-    }
-
-    // Select a franchise uniformly.
-    const [selectedFranchise, themes] =
-        available[Math.floor(Math.random() * available.length)];
-
-    // Select an opening randomly within that franchise.
-    const selectedTheme =
-        themes[Math.floor(Math.random() * themes.length)];
-
-    r.usedFranchises.add(selectedFranchise);
-
-    return {
-        ...selectedTheme,
-        anime: selectedFranchise,
-        franchise: selectedFranchise
-    };
+    return { ...selectedTheme, anime: selectedFranchise, franchise: selectedFranchise };
 }
 
 // ============================================================
@@ -1052,15 +819,6 @@ function pickStart(r: Room, theme: Theme): number {
     const maxStart = Math.max(0, OPENING_LENGTH_GUESS - r.duration);
 
     return Math.floor(Math.random() * (maxStart + 1));
-}
-
-// Starts at the excerpt length, loses 1 point per second, never below 1.
-function speedPoints(r: Room): number {
-    const elapsed = Math.floor(
-        (Date.now() - (r.roundStartedAt ?? Date.now())) / 1000
-    );
-
-    return Math.max(1, Math.ceil(r.duration) - elapsed);
 }
 
 async function fillQueue(r: Room) {
@@ -1562,7 +1320,7 @@ io.on("connection", socket => {
 
             p.guessesUsed++;
 
-            const correct = isCorrectAnswer(value, r.theme!.anime);
+            const correct = isCorrectAnswer(value, r.theme!.anime, animeConfig);
 
             if (!correct) {
                 socket.to(r.code).emit("guess:activity", {
@@ -1576,7 +1334,7 @@ io.on("connection", socket => {
                 });
 
             } else {
-                const points = r.speedScoring ? speedPoints(r) : 1;
+                const points = r.speedScoring ? speedPoints(r.duration, Date.now() - (r.roundStartedAt ?? Date.now())) : 1;
 
                 p.guessed = true;
                 p.score += points;
@@ -1744,7 +1502,7 @@ io.on("connection", socket => {
             return;
         }
 
-        const suggestions = getAnimeSuggestions(value);
+        const suggestions = getAnimeSuggestions(value, animeConfig);
 
         socket.emit("autocomplete:results", suggestions);
     });
