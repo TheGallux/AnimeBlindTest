@@ -807,3 +807,147 @@ footer span:first-child {
         font-size: 8px
     }
 }
+
+   var(--panel), var(--border) and var(--accent) are used by the final
+   leaderboard, the volume slider and the autocomplete but were never defined. */
+:root {
+    --panel: #232232;
+    --border: #ffffff22;
+    --accent: #a78bfa;
+}
+
+/* ---------- Lobby settings (host) ---------- */
+.lobby-settings {
+    text-align: left;
+    margin: 26px 0 30px;
+    padding: 20px;
+    background: #14141e;
+    border: 1px solid #ffffff12;
+    border-radius: 14px;
+}
+
+.lobby-settings label {
+    display: block;
+    font-size: 11px;
+    color: #aaa3b8;
+    margin: 0 0 9px;
+}
+
+.lobby-settings select {
+    width: 100%;
+    border: 1px solid #ffffff20;
+    background: #11111a;
+    color: #fff;
+    border-radius: 10px;
+    padding: 11px 12px;
+    font: inherit;
+    outline: none;
+    cursor: pointer;
+}
+
+.lobby-settings select:focus {
+    border-color: #a78bfa;
+}
+
+.lobby-settings .modegrid:last-child {
+    margin-bottom: 0;
+}
+
+/* ---------- Choice buttons (home + lobby) ---------- */
+.choice {
+    transition: 0.15s;
+}
+
+.choice:hover {
+    border-color: #ffffff38;
+    background: #181826;
+}
+
+.choice.active:hover {
+    border-color: #a78bfa;
+    background: #2d2542;
+}
+
+/* Toggles get a check mark when they are on */
+.choice[aria-pressed="true"] b::before {
+    content: "✓ ";
+    color: #b69cff;
+}
+
+/* ---------- Remove-player button ---------- */
+.player .quiet,
+.scoreplayer .quiet {
+    padding: 3px 8px;
+    border-radius: 50%;
+    font-size: 11px;
+    line-height: 1;
+    color: #8f899d;
+}
+
+.player .quiet:hover,
+.scoreplayer .quiet:hover {
+    background: #a8323230;
+    color: #ff9b9b;
+}
+
+/* ---------- Small phones ---------- */
+@media (max-width: 520px) {
+    html,
+    body {
+        overflow-x: hidden;
+    }
+
+    .row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .row > div {
+        width: 100%;
+    }
+
+    .lobby-settings {
+        padding: 14px;
+    }
+
+    .answer {
+        flex-direction: column;
+        text-align: center;
+        gap: 16px;
+    }
+
+    .answer-image {
+        width: 140px;
+        height: 196px;
+    }
+
+    .answer-info {
+        align-items: center;
+        gap: 16px;
+    }
+
+    .host-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .host-controls button {
+        width: 100%;
+    }
+
+    .autocomplete-dropdown {
+        max-height: 40vh;
+        overflow-y: auto;
+    }
+
+    /* Comfortable tap targets */
+    .primary,
+    .secondary,
+    .choice,
+    .skip-button,
+    .autocomplete-option {
+        min-height: 44px;
+    }
+}

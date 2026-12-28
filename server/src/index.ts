@@ -306,7 +306,6 @@ const publicRoom = (r: Room) => ({
     maxGuesses: r.maxGuesses,
     canLaunch: allReady(r),
     nextId: r.queue[0]?.token ?? null,
-
     players: [...r.players.values()].map(p => ({
         id: p.id,
         name: p.name,
@@ -315,7 +314,10 @@ const publicRoom = (r: Room) => ({
         guessed: p.guessed,
         guessesUsed: p.guessesUsed,
         ready: r.queue[0]?.ready.has(p.id) ?? false
-    }))
+    })),
+    reflectionTime: r.reflectionTime,
+    randomStart: r.randomStart,
+    speedScoring: r.speedScoring,
 });
 
 function emitRoom(r: Room) {
@@ -1029,34 +1031,17 @@ io.on("connection", socket => {
                 hostId: host.id,
                 players: new Map(),
                 phase: "lobby",
-                mode: mode === "everyone"
-                    ? "everyone"
-                    : "first",
-
-                    totalRounds: Math.max(
-                        1,
-                        Math.min(50, Number(totalRounds) || 10)
-                    ),
-
-                    duration: Math.max(
-                        0.5,
-                        Math.min(60, Number(duration) || 10)
-                    ),
-
-                    round: 0,
-
-                    reflectionTime: Math.min(
-                        60,
-                        Math.max(10, Number(reflectionTime) || 30)
-                    ),
-
-                    maxGuesses: Math.max(0, Math.min(20, Number(maxGuesses) || 0)),
-                    usedFranchises: new Set(),
-                    roundWinners: [],
-                    queue: [],
-                    preparing: false,
-                    randomStart: !!randomStart,
-                    speedScoring: !!speedScoring,
+                ...sanitizeSettings({
+                    mode, totalRounds, duration, reflectionTime,
+                    maxGuesses, randomStart, speedScoring
+                }),
+                round: 0,
+                usedFranchises: new Set(),
+                roundWinners: [],
+                queue: [],
+                preparing: false,
+                lastActivity: Date.now(),
+                closed: false
             };
 
             r.players.set(host.id, host);
@@ -1575,6 +1560,67 @@ io.on("connection", socket => {
             );
         }
     );
+
+    socket.on("room:settings", (patch: any) => {
+        const r = getRoom(socket);
+
+        if (!r || !isHost(socket, r)) {
+            return error(socket, "Only the host can change settings.");
+        }
+
+        if (r.phase !== "lobby") {
+            return error(socket, "Settings can only be changed in the lobby.");
+        }
+
+        const next = sanitizeSettings({
+            mode: r.mode,
+            totalRounds: r.totalRounds,
+            duration: r.duration,
+            reflectionTime: r.reflectionTime,
+            maxGuesses: r.maxGuesses,
+            randomStart: r.randomStart,
+            speedScoring: r.speedScoring,
+            ...patch
+        });
+
+        // Prepared clips were cut with the old duration / start point.
+        const clipsChanged =
+            next.duration !== r.duration || next.randomStart !== r.randomStart;
+
+        Object.assign(r, next);
+
+        if (clipsChanged) r.queue = [];
+
+        emitRoom(r);
+        void fillQueue(r);
+    });
+
+    socket.on("player:kick", ({ playerId }: { playerId: string }) => {
+        const r = getRoom(socket);
+
+        if (!r || !isHost(socket, r)) {
+            return error(socket, "Only the host can remove players.");
+        }
+
+        const target = r.players.get(String(playerId));
+
+        if (!target || target.id === r.hostId) return;
+
+        r.players.delete(target.id);
+
+        const targetSocket = io.sockets.sockets.get(target.socketId);
+
+        if (targetSocket) {
+            targetSocket.emit("session:expired", "You were removed from the room by the host.");
+            targetSocket.leave(r.code);
+        }
+
+        emitRoom(r);
+
+        if (r.phase === "playing" && everyoneIsOutOfGuesses(r)) {
+            finishRound(r);
+        }
+    });
 });
 
 // ============================================================

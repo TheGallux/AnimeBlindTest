@@ -24,6 +24,9 @@ type Room = {
     remainingMs?: number;
     players: Player[];
     maxGuesses: number;
+    reflectionTime: number;
+    randomStart: boolean;
+    speedScoring: boolean;
 };
 
 type ClipState = {
@@ -256,6 +259,127 @@ export default function App() {
         randomStart,
         speedScoring
     ]);
+
+    const settingsPatch = (patch: Record<string, unknown>) =>
+        socketRef.current?.emit("room:settings", patch);
+
+    const kickPlayer = (id: string, playerName: string) => {
+        if (window.confirm(`Remove ${playerName} from the room?`)) {
+            socketRef.current?.emit("player:kick", { playerId: id });
+        }
+    };
+
+    const renderLobbySettings = () => {
+        if (!room) return null;
+
+        if (!isHost) {
+            return (
+                <p className="muted">
+                    {room.mode === "first" ? "First to guess" : "Everyone guesses"}
+                    {" · "}{room.totalRounds} rounds
+                    {" · "}{room.duration}s excerpts
+                    {" · "}{room.reflectionTime}s to answer
+                    {room.randomStart ? " · random start" : ""}
+                    {room.speedScoring ? " · speed points" : ""}
+                </p>
+            );
+        }
+
+        return (
+            <div className="lobby-settings">
+                <div className="modegrid">
+                    <button
+                        type="button"
+                        className={room.mode === "first" ? "choice active" : "choice"}
+                        onClick={() => settingsPatch({ mode: "first" })}
+                    >
+                        <b>⚡ First to guess</b>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={room.mode === "everyone" ? "choice active" : "choice"}
+                        onClick={() => settingsPatch({ mode: "everyone" })}
+                    >
+                        <b>👥 Everyone guesses</b>
+                    </button>
+                </div>
+
+                <div className="row">
+                    <div>
+                        <label>Number of rounds</label>
+                        <select
+                            value={room.totalRounds}
+                            onChange={e => settingsPatch({ totalRounds: Number(e.target.value) })}
+                        >
+                            {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
+                                <option key={n} value={n}>{n}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Excerpt duration</label>
+                        <select
+                            value={room.duration}
+                            onChange={e => settingsPatch({ duration: Number(e.target.value) })}
+                        >
+                            {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
+                                <option key={n} value={n}>{n}s</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="row">
+                    <div>
+                        <label>Reflection time</label>
+                        <select
+                            value={room.reflectionTime}
+                            onChange={e => settingsPatch({ reflectionTime: Number(e.target.value) })}
+                        >
+                            {[10, 15, 20, 30, 45, 60].map(n => (
+                                <option key={n} value={n}>{n} seconds</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Maximum guesses per player</label>
+                        <select
+                            value={room.maxGuesses}
+                            onChange={e => settingsPatch({ maxGuesses: Number(e.target.value) })}
+                        >
+                            <option value={0}>Unlimited</option>
+                            {[1, 2, 3, 5, 10, 20].map(n => (
+                                <option key={n} value={n}>{n} guess{n > 1 ? "es" : ""}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="modegrid">
+                    <button
+                        type="button"
+                        className={room.randomStart ? "choice active" : "choice"}
+                        aria-pressed={room.randomStart}
+                        onClick={() => settingsPatch({ randomStart: !room.randomStart })}
+                    >
+                        <b>🎲 Random start point</b>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={room.speedScoring ? "choice active" : "choice"}
+                        aria-pressed={room.speedScoring}
+                        onClick={() => settingsPatch({ speedScoring: !room.speedScoring })}
+                    >
+                        <b>⏱ Speed points</b>
+                    </button>
+                </div>
+            </div>
+        );
+    };
 
     // --------------------------------------------------
     // Autocomplete
@@ -1104,6 +1228,16 @@ export default function App() {
 
                                         <b>{player.name}</b>
 
+                                        {isHost && player.id !== room.hostId && (
+                                            <button
+                                                type="button"
+                                                className="quiet"
+                                                title="Remove player"
+                                                onClick={() => kickPlayer(player.id, player.name)}
+                                            >
+                                                ✕
+                                            </button>
+                                        )}
                                         {player.id === room.hostId && (
                                             <span className="hosttag">
                                                 HOST
@@ -1113,6 +1247,7 @@ export default function App() {
                                 ))}
                             </div>
 
+                            {renderLobbySettings()}
                             {isHost ? (
                                 <button
                                     className="primary"
@@ -1481,6 +1616,16 @@ export default function App() {
                                                       </small>
                                               )}
                                           </div>
+                                          {isHost && player.id !== room.hostId && (
+                                              <button
+                                                  type="button"
+                                                  className="quiet"
+                                                  title="Remove player"
+                                                  onClick={() => kickPlayer(player.id, player.name)}
+                                              >
+                                                  ✕
+                                              </button>
+                                          )}
 
                                           <strong>{player.score}</strong>
                                       </div>
