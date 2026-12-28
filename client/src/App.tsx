@@ -1402,6 +1402,10 @@ export default function App() {
                                                   aria-expanded={
                                                       suggestions.length > 0
                                                   }
+                                                  autoCapitalize="off"
+                                                  autoCorrect="off"
+                                                  spellCheck={false}
+                                                  enterKeyHint="send"
                                               />
 
                                               {suggestions.length > 0 &&
