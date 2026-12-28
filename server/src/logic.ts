@@ -66,7 +66,7 @@ export function sanitizeSettings(input: any): RoomSettings {
 // SCORING
 // ============================================================
 
-// Starts at the excerpt length, loses 1 point per second, never below 1.
+// Starts at the reflection length, loses 1 point per second, never below 1.
 export function speedPoints(duration: number, elapsedMs: number): number {
     const elapsed = Math.max(0, Math.floor(elapsedMs / 1000));
 

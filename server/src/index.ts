@@ -1344,7 +1344,7 @@ io.on("connection", socket => {
                 });
 
             } else {
-                const points = r.speedScoring ? speedPoints(r.duration, Date.now() - (r.roundStartedAt ?? Date.now())) : 1;
+                const points = r.speedScoring ? speedPoints(r.reflectionTime, Date.now() - (r.roundStartedAt ?? Date.now())) : 1;
 
                 p.guessed = true;
                 p.score += points;

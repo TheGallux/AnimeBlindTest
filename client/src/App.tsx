@@ -995,7 +995,7 @@ export default function App() {
                                 <b>⏱ Speed points</b>
                                 <small>
                                     {speedScoring
-                                        ? "Faster answers score more, up to the excerpt length."
+                                        ? "Faster answers score more, up to the reflection length."
                                         : "Every correct answer is worth 1 point."}
                                 </small>
                             </button>
