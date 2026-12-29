@@ -1543,6 +1543,148 @@
           "kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo_2nd_season",
           "kimi_no_koto_ga_dai_dai_dai_dai_daisuki_na_100nin_no_kanojo_3rd_season"
         ]
+      },
+      "Gachiakuta": {
+        "alternative_names": [],
+        "slugs": [
+          "gachiakuta"
+        ]
+      },
+      "Blue Box": {
+        "alternative_names": [
+          "Ao no Hako",
+          "Blue Box Season 2",
+          "Ao no Hako Season 2"
+        ],
+        "slugs": [
+          "ao_no_hako",
+          "ao_no_hako_season_2"
+        ]
+      },
+      "Fool Night": {
+        "alternative_names": [],
+        "slugs": [
+          "fool_night"
+        ]
+      },
+      "given": {
+        "alternative_names": [
+          "given: on the other hand",
+          "Given: Uragawa no Sonzai",
+          "Given The Movie",
+          "Given Movie"
+        ],
+        "slugs": [
+          "given",
+          "given_uragawa_no_sonzai",
+          "given_movie"
+        ]
+      },
+      "Smoking Behind the Supermarket with You": {
+        "alternative_names": [
+          "Super no Ura de Yani Suu Futari"
+        ],
+        "slugs": [
+          "super_no_ura_de_yani_suu_futari"
+        ]
+      },
+      "KILL BLUE": {
+        "alternative_names": [
+          "Kill Ao"
+        ],
+        "slugs": [
+          "kill_ao"
+        ]
+      },
+      "MARRIAGETOXIN": {
+        "alternative_names": [],
+        "slugs": [
+          "marriagetoxin"
+        ]
+      },
+      "The Ramparts of Ice": {
+        "alternative_names": [
+          "Koori no Jouheki",
+          "The Ramparts of Ice Season 2",
+          "Koori no Jouheki 2nd Season"
+        ],
+        "slugs": [
+          "koori_no_jouheki",
+          "koori_no_jouheki_2nd_season"
+        ]
+      },
+      "Cosmic Princess Kaguya!": {
+        "alternative_names": [
+          "Chou Kaguya-hime!"
+        ],
+        "slugs": [
+          "chou_kaguyahime"
+        ]
+      },
+      "Dead Account": {
+        "alternative_names": [],
+        "slugs": [
+          "dead_account"
+        ]
+      },
+      "TOUGEN ANKI": {
+        "alternative_names": [
+          "TOUGEN ANKI: Nikko Kegon Falls Arc",
+          "Tougen Anki: Nikko・Kegon no Taki-hen"
+        ],
+        "slugs": [
+          "tougen_anki",
+          "tougen_anki_nikkokegon_no_takihen"
+        ]
+      },
+      "The Fragrant Flower Blooms With Dignity": {
+        "alternative_names": [
+          "Kaoru Hana wa Rin to Saku"
+        ],
+        "slugs": [
+          "kaoru_hana_wa_rin_to_saku"
+        ]
+      },
+      "Death Parade": {
+        "alternative_names": [],
+        "slugs": [
+          "death_parade"
+        ]
+      },
+      "PSYCHO-PASS": {
+        "alternative_names": [
+          "Psycho Pass",
+          "PSYCHO-PASS 2",
+          "Psycho Pass 2",
+          "PSYCHO-PASS Sinners of the System: Case.3 Beyond the Pale of Vengeance",
+          "Psycho-Pass: Sinners of the System Case.3 - Onshuu no Kanata ni",
+          "PSYCHO-PASS Sinners of the System: Case.2 First Guardian",
+          "Psycho-Pass: Sinners of the System Case.2 - First Guardian",
+          "PSYCHO-PASS Sinners of the System: Case.1 Crime and Punishment",
+          "Psycho-Pass: Sinners of the System Case.1 - Tsumi to Bachi",
+          "PSYCHO-PASS: The Movie",
+          "Psycho-Pass Movie",
+          "PSYCHO-PASS 3: First Inspector",
+          "PSYCHO-PASS 3"
+        ],
+        "slugs": [
+          "psycho_pass",
+          "psycho_pass_2",
+          "psycho_pass_sinners_of_the_system_case3_onshuu_no_kanata_ni",
+          "psycho_pass_sinners_of_the_system_case2_first_guardian",
+          "psycho_pass_sinners_of_the_system_case1_tsumi_to_bachi",
+          "psycho_pass_movie",
+          "psycho_pass_3_first_inspector",
+          "psycho_pass_3"
+        ]
+      },
+      "Delicious in Dungeon": {
+        "alternative_names": [
+          "Dungeon Meshi"
+        ],
+        "slugs": [
+          "dungeon_meshi"
+        ]
       }
     }
   ]
