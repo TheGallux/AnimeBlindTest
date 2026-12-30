@@ -8,6 +8,17 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Load Cloudflare configuration
+CLOUDFLARE_CONFIG="$ROOT_DIR/cloudflare.conf"
+
+if [[ -f "$CLOUDFLARE_CONFIG" ]]; then
+    set -a
+    # shellcheck source=./cloudflare.conf
+    source "$CLOUDFLARE_CONFIG"
+    set +a
+fi
+
 SERVER_PORT=3001
 CLIENT_PORT=5173
 
@@ -124,33 +135,63 @@ done
 
 # Start Cloudflare Tunnel
 echo "Starting Cloudflare Tunnel..."
-cloudflared tunnel --url "http://127.0.0.1:$TUNNEL_PORT" --no-autoupdate >"$TUNNEL_LOG" 2>&1 &
-TUNNEL_PID=$!
 
-# Wait for public URL
-DOMAIN=""
-echo "Waiting for public domain..."
+if [[ "$MODE" == "dev" ]]; then
 
-for _ in {1..60}; do
-    DOMAIN="$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -n 1 || true)"
+    # Development: temporary Quick Tunnel
+    cloudflared tunnel --url "http://127.0.0.1:$TUNNEL_PORT" \
+        --no-autoupdate >"$TUNNEL_LOG" 2>&1 &
 
-    if [[ -n "$DOMAIN" ]]; then
-        break
-    fi
+    TUNNEL_PID=$!
 
-    if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
-        echo "Error: Cloudflare Tunnel exited unexpectedly."
+    DOMAIN=""
+
+    echo "Waiting for temporary domain..."
+
+    for _ in {1..60}; do
+        DOMAIN="$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -n 1 || true)"
+
+        if [[ -n "$DOMAIN" ]]; then
+            break
+        fi
+
+        if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+            echo "Error: Cloudflare Tunnel exited unexpectedly."
+            cat "$TUNNEL_LOG"
+            exit 1
+        fi
+
+        sleep 1
+    done
+
+    if [[ -z "$DOMAIN" ]]; then
+        echo "Error: Could not retrieve Cloudflare domain."
         cat "$TUNNEL_LOG"
         exit 1
     fi
 
-    sleep 1
-done
+else
 
-if [[ -z "$DOMAIN" ]]; then
-    echo "Error: Could not retrieve Cloudflare domain."
-    cat "$TUNNEL_LOG"
-    exit 1
+    # Production: permanent Cloudflare Tunnel
+
+    if [[ -z "${CLOUDFLARED_TUNNEL_TOKEN:-}" ]]; then
+        echo "Error: CLOUDFLARED_TUNNEL_TOKEN is missing from .env"
+        exit 1
+    fi
+
+    if [[ -z "${PUBLIC_DOMAIN:-}" ]]; then
+        echo "Error: PUBLIC_DOMAIN is missing from .env"
+        exit 1
+    fi
+
+    DOMAIN="$PUBLIC_DOMAIN"
+
+    cloudflared tunnel --no-autoupdate run \
+        --token "$CLOUDFLARED_TUNNEL_TOKEN" \
+        >"$TUNNEL_LOG" 2>&1 &
+
+    TUNNEL_PID=$!
+
 fi
 
 echo
