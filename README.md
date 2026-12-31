@@ -13,6 +13,7 @@ The application uses a React + TypeScript frontend and a Node.js + Express + Soc
 - **Reconnection support** — Players can reconnect after a temporary disconnection or a page reload.
 - **Automatic cleanup** — Rooms are closed after 5 minutes with nobody connected, or after 2 hours without activity.
 - **Play again** — Start another game in the same room.
+- **Invite links** — /invite/<code\> opens the app with the room code filled in.
 
 **Gameplay**
 

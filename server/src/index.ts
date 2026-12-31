@@ -1591,7 +1591,20 @@ if (
 ) {
     app.use(express.static(clientDist));
 
-    // Anything that isn't an API or socket route gets the app.
+    // Invite links: /invite/AB3K9Z opens the app with the room code filled in.
+    app.get("/invite/:code", (req, res) => {
+        if (!/^[A-Za-z0-9]{6}$/.test(req.params.code)) {
+            return res.redirect("/");
+        }
+
+        // Keep the room code out of Referer headers and search engines.
+        res.setHeader("Referrer-Policy", "no-referrer");
+        res.setHeader("X-Robots-Tag", "noindex");
+
+        res.sendFile(path.join(clientDist, "index.html"));
+    });
+
+    // Anything else that isn't an API or socket route gets the app.
     app.use((req, res, next) => {
         if (req.method !== "GET") return next();
         res.sendFile(path.join(clientDist, "index.html"));

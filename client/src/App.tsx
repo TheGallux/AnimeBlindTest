@@ -54,6 +54,13 @@ type GameSettings = {
 const RECONNECT_KEY = "animeBlindTestReconnect";
 const SETTINGS_KEY = "animeBlindTestSettings";
 const SOURCE_URL = "https://github.com/TheGallux/AnimeBlindTest";
+const INVITE_PATH = /^\/invite\/([A-Za-z0-9]{6})\/?$/;
+
+function inviteFromLocation(): string {
+    const match = window.location.pathname.match(INVITE_PATH);
+
+    return match ? match[1].toUpperCase() : "";
+}
 
 export default function App() {
     // --------------------------------------------------
@@ -76,7 +83,9 @@ export default function App() {
     // --------------------------------------------------
 
     const [name, setName] = useState("");
-    const [code, setCode] = useState("");
+    const [code, setCode] = useState(inviteFromLocation);
+    const [inviteCode, setInviteCode] = useState(inviteFromLocation);
+    const [copied, setCopied] = useState<"" | "code" | "link">("");
     const [volume, setVolume] = useState(0.3);
 
     const [myId, setMyId] = useState("");
@@ -567,13 +576,20 @@ export default function App() {
             console.log("[Socket.IO] Connected:", socket.id);
 
             const saved = localStorage.getItem(RECONNECT_KEY);
+            const invite = inviteFromLocation();
 
             if (saved) {
                 try {
                     const credentials = JSON.parse(saved);
 
-                    socket.emit("player:reconnect", credentials);
-                    setNotice("Reconnecting to your room...");
+                    if (invite && String(credentials.code).toUpperCase() !== invite) {
+                        // The link points to another room: leave the old session behind.
+                        localStorage.removeItem(RECONNECT_KEY);
+                        setNotice("");
+                    } else {
+                        socket.emit("player:reconnect", credentials);
+                        setNotice("Reconnecting to your room...");
+                    }
                 } catch {
                     localStorage.removeItem(RECONNECT_KEY);
                 }
@@ -617,6 +633,8 @@ export default function App() {
                 setOpeningTitle("");
                 setAnswerImage("");
                 setGuess("");
+                setInviteCode("");
+                window.history.replaceState(null, "", "/");
 
                 localStorage.setItem(
                     RECONNECT_KEY,
@@ -855,6 +873,32 @@ export default function App() {
         });
     };
 
+    const joinInvite = () => {
+        if (!name.trim()) {
+            setNotice("Choose a username first.");
+            return;
+        }
+
+        void unlockAudio();
+
+        socketRef.current?.emit("room:join", {
+            name: name.trim(),
+            code: inviteCode
+        });
+    };
+
+    const dismissInvite = () => {
+        setInviteCode("");
+        setCode("");
+        window.history.replaceState(null, "", "/");
+    };
+
+    const copyText = (text: string, kind: "code" | "link") => {
+        void navigator.clipboard?.writeText(text);
+        setCopied(kind);
+        window.setTimeout(() => setCopied(""), 1500);
+    };
+
     const submitGuess = (event: React.FormEvent) => {
         event.preventDefault();
 
@@ -1009,192 +1053,214 @@ export default function App() {
                             placeholder="e.g. senpai42"
                         />
 
-                        <div className="divider" />
+                        {inviteCode && (
+                            <div className="invite">
+                                <span className="eyebrow">🎟 YOU'RE INVITED</span>
 
-                        <h3>Create a room</h3>
+                                <p>
+                                    Room <b>{inviteCode}</b> is waiting for you.
+                                </p>
 
-                        <label>Game mode</label>
+                                <button className="primary full" autoFocus onClick={joinInvite}>
+                                    Join room {inviteCode} <span>→</span>
+                                </button>
 
-                        <div className="modegrid">
-                            <button
-                                className={
-                                    mode === "first"
-                                        ? "choice active"
-                                        : "choice"
-                                }
-                                onClick={() => setMode("first")}
-                            >
-                                <b>⚡ First to guess</b>
-                                <small>
-                                    First correct answer wins the round.
-                                </small>
-                            </button>
+                                <button type="button" className="quiet" onClick={dismissInvite}>
+                                    Create my own room instead
+                                </button>
 
-                            <button
-                                className={
-                                    mode === "everyone"
-                                        ? "choice active"
-                                        : "choice"
-                                }
-                                onClick={() => setMode("everyone")}
-                            >
-                                <b>👥 Everyone guesses</b>
-                                <small>
-                                    Everyone can score before time runs out.
-                                </small>
-                            </button>
-                        </div>
+                                {notice && <p className="notice">{notice}</p>}
+                            </div>
+                        )}
 
-                        <div className="row">
-                            <div>
-                                <label>Number of rounds</label>
+                        {!inviteCode && (<div>
+                            <div className="divider" />
 
-                                <select
-                                    value={rounds}
-                                    onChange={event =>
-                                        setRounds(Number(event.target.value))
+                            <h3>Create a room</h3>
+
+                            <label>Game mode</label>
+
+                            <div className="modegrid">
+                                <button
+                                    className={
+                                        mode === "first"
+                                            ? "choice active"
+                                            : "choice"
                                     }
+                                    onClick={() => setMode("first")}
                                 >
-                                    {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
-                                        <option key={n} value={n}>
-                                            {n}
-                                        </option>
-                                    ))}
-                                </select>
+                                    <b>⚡ First to guess</b>
+                                    <small>
+                                        First correct answer wins the round.
+                                    </small>
+                                </button>
+
+                                <button
+                                    className={
+                                        mode === "everyone"
+                                            ? "choice active"
+                                            : "choice"
+                                    }
+                                    onClick={() => setMode("everyone")}
+                                >
+                                    <b>👥 Everyone guesses</b>
+                                    <small>
+                                        Everyone can score before time runs out.
+                                    </small>
+                                </button>
                             </div>
 
-                            <div>
-                                <label>Excerpt duration</label>
+                            <div className="row">
+                                <div>
+                                    <label>Number of rounds</label>
 
-                                <select
-                                    value={duration}
-                                    onChange={event =>
-                                        setDuration(Number(event.target.value))
-                                    }
-                                >
-                                    {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
-                                        <option key={n} value={n}>
-                                            {n}s
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
+                                    <select
+                                        value={rounds}
+                                        onChange={event =>
+                                            setRounds(Number(event.target.value))
+                                        }
+                                    >
+                                        {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
+                                            <option key={n} value={n}>
+                                                {n}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
 
-                        <div className="row">
-                            <div>
-                                <label>Reflection time</label>
+                                <div>
+                                    <label>Excerpt duration</label>
 
-                                <select
-                                    value={reflectionTime}
-                                    onChange={event =>
-                                        setReflectionTime(
-                                            Number(event.target.value)
-                                    )
-                                    }
-                                >
-                                    {[10, 15, 20, 30, 45, 60].map(seconds => (
-                                        <option
-                                            key={seconds}
-                                            value={seconds}
-                                        >
-                                            {seconds} seconds
-                                        </option>
-                                    ))}
-                                </select>
+                                    <select
+                                        value={duration}
+                                        onChange={event =>
+                                            setDuration(Number(event.target.value))
+                                        }
+                                    >
+                                        {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
+                                            <option key={n} value={n}>
+                                                {n}s
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
 
-                            <div>
-                                <label>Maximum guesses per player</label>
+                            <div className="row">
+                                <div>
+                                    <label>Reflection time</label>
 
-                                <select
-                                    value={maxGuesses}
-                                    onChange={event =>
-                                        setMaxGuesses(
-                                            Number(event.target.value)
-                                    )
-                                    }
-                                >
-                                    <option value={0}>Unlimited</option>
-                                    <option value={1}>1 guess</option>
-                                    <option value={2}>2 guesses</option>
-                                    <option value={3}>3 guesses</option>
-                                    <option value={5}>5 guesses</option>
-                                    <option value={10}>10 guesses</option>
-                                    <option value={20}>20 guesses</option>
-                                </select>
+                                    <select
+                                        value={reflectionTime}
+                                        onChange={event =>
+                                            setReflectionTime(
+                                                Number(event.target.value)
+                                        )
+                                        }
+                                    >
+                                        {[10, 15, 20, 30, 45, 60].map(seconds => (
+                                            <option
+                                                key={seconds}
+                                                value={seconds}
+                                            >
+                                                {seconds} seconds
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label>Maximum guesses per player</label>
+
+                                    <select
+                                        value={maxGuesses}
+                                        onChange={event =>
+                                            setMaxGuesses(
+                                                Number(event.target.value)
+                                        )
+                                        }
+                                    >
+                                        <option value={0}>Unlimited</option>
+                                        <option value={1}>1 guess</option>
+                                        <option value={2}>2 guesses</option>
+                                        <option value={3}>3 guesses</option>
+                                        <option value={5}>5 guesses</option>
+                                        <option value={10}>10 guesses</option>
+                                        <option value={20}>20 guesses</option>
+                                    </select>
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="modegrid">
-                            <button
-                                type="button"
-                                className={randomStart ? "choice active" : "choice"}
-                                aria-pressed={randomStart}
-                                onClick={() => setRandomStart(value => !value)}
-                            >
-                                <b>🎲 Random start point</b>
-                                <small>
-                                    {randomStart
-                                        ? "Each excerpt starts at a random moment."
-                                        : "Each excerpt starts at the beginning."}
-                                </small>
-                            </button>
+                            <div className="modegrid">
+                                <button
+                                    type="button"
+                                    className={randomStart ? "choice active" : "choice"}
+                                    aria-pressed={randomStart}
+                                    onClick={() => setRandomStart(value => !value)}
+                                >
+                                    <b>🎲 Random start point</b>
+                                    <small>
+                                        {randomStart
+                                            ? "Each excerpt starts at a random moment."
+                                            : "Each excerpt starts at the beginning."}
+                                    </small>
+                                </button>
 
-                            <button
-                                type="button"
-                                className={speedScoring ? "choice active" : "choice"}
-                                aria-pressed={speedScoring}
-                                onClick={() => setSpeedScoring(value => !value)}
-                            >
-                                <b>⏱ Speed points</b>
-                                <small>
-                                    {speedScoring
-                                        ? "Faster answers score more, up to the reflection length."
-                                        : "Every correct answer is worth 1 point."}
-                                </small>
-                            </button>
-                        </div>
+                                <button
+                                    type="button"
+                                    className={speedScoring ? "choice active" : "choice"}
+                                    aria-pressed={speedScoring}
+                                    onClick={() => setSpeedScoring(value => !value)}
+                                >
+                                    <b>⏱ Speed points</b>
+                                    <small>
+                                        {speedScoring
+                                            ? "Faster answers score more, up to the reflection length."
+                                            : "Every correct answer is worth 1 point."}
+                                    </small>
+                                </button>
+                            </div>
 
-                        <HintSettings
-                            enabled={hints}
-                            delay={hintDelay}
-                            interval={hintInterval}
-                            onEnabled={setHints}
-                            onDelay={setHintDelay}
-                            onInterval={setHintInterval}
-                        />
-
-                        <button
-                            className="primary full"
-                            onClick={createRoom}
-                        >
-                            Create private room <span>→</span>
-                        </button>
-
-                        <div className="divider" />
-
-                        <h3>Join a room</h3>
-
-                        <div className="joinrow">
-                            <input
-                                value={code}
-                                onChange={event =>
-                                    setCode(event.target.value.toUpperCase())
-                                }
-                                maxLength={6}
-                                placeholder="ROOM CODE"
+                            <HintSettings
+                                enabled={hints}
+                                delay={hintDelay}
+                                interval={hintInterval}
+                                onEnabled={setHints}
+                                onDelay={setHintDelay}
+                                onInterval={setHintInterval}
                             />
 
                             <button
-                                className="secondary"
-                                onClick={joinRoom}
+                                className="primary full"
+                                onClick={createRoom}
                             >
-                                Join room
+                                Create private room <span>→</span>
                             </button>
-                        </div>
 
-                        {notice && <p className="notice">{notice}</p>}
+                            <div className="divider" />
+
+                            <h3>Join a room</h3>
+
+                            <div className="joinrow">
+                                <input
+                                    value={code}
+                                    onChange={event =>
+                                        setCode(event.target.value.toUpperCase())
+                                    }
+                                    maxLength={6}
+                                    placeholder="ROOM CODE"
+                                />
+
+                                <button
+                                    className="secondary"
+                                    onClick={joinRoom}
+                                >
+                                    Join room
+                                </button>
+                            </div>
+
+                            {notice && <p className="notice">{notice}</p>}
+                        </div>)}
                     </div>
                 </section>
             )}
@@ -1210,13 +1276,15 @@ export default function App() {
                                 {room.code}
                             </strong>
 
+                            <button className="copy" onClick={() => copyText(room.code, "code")}>
+                                {copied === "code" ? "Copied ✓" : "Copy"}
+                            </button>
+
                             <button
                                 className="copy"
-                                onClick={() =>
-                                    navigator.clipboard?.writeText(room.code)
-                                }
+                                onClick={() => copyText(`${window.location.origin}/invite/${room.code}`, "link")}
                             >
-                                Copy
+                                {copied === "link" ? "Copied ✓" : "Copy invite link"}
                             </button>
                         </div>
 

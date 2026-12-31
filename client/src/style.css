@@ -276,13 +276,22 @@ header {
 }
 
 .gamebar {
-    margin-bottom: 26px
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    margin-bottom: 26px;
 }
 
-.gamebar>div:first-child {
-    display: flex;
-    align-items: center;
-    gap: 12px
+.gamebar > div:first-child {
+    justify-self: start;
+}
+
+.roundcount {
+    justify-self: center;
+}
+
+.gamebar > .quiet {
+    justify-self: end;
 }
 
 .roomcode {
@@ -777,9 +786,16 @@ footer span:first-child {
         grid-template-columns: 1fr
     }
 
-    .gamebar {
-        gap: 10px;
-        flex-wrap: wrap
+    @media(max-width:520px) {
+        .gamebar {
+            gap: 10px;
+            flex-wrap: wrap
+        }
+
+        .roundcount {
+            order: 3;
+            width: 100%
+        }
     }
 
     .roundcount {
@@ -975,4 +991,27 @@ footer a {
 footer a:hover,
 footer a:focus-visible {
     text-decoration: underline;
+}
+
+.invite {
+    margin-top: 18px;
+    padding: 16px;
+    background: #28213a;
+    border: 1px solid #a78bfa55;
+    border-radius: 14px;
+    text-align: center;
+}
+
+.invite p {
+    margin: 8px 0 14px;
+    color: #d7c8ff;
+}
+
+.invite b {
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 3px;
+}
+
+.invite .quiet {
+    margin-top: 6px;
 }
