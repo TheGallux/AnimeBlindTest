@@ -1055,3 +1055,12 @@ footer a:focus-visible {
         display: none;
     }
 }
+
+.host-controls {
+    justify-content: center;
+    margin: 6px auto 18px;
+}
+
+.host-controls .replay {
+    margin: 0;
+}
