@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
+import {
+    LANG_KEY,
+    detectLanguage,
+    translate,
+    translateServerMessage,
+    type Key,
+    type Lang,
+    type Params
+} from "./i18n";
 
 type Player = {
     id: string;
@@ -49,11 +58,17 @@ type GameSettings = {
     volume: number;
     randomStart: boolean;
     speedScoring: boolean;
+    hints: boolean;
+    hintDelay: number;
+    hintInterval: number;
 };
+
+type Translate = (key: Key, params?: Params) => string;
 
 const RECONNECT_KEY = "animeBlindTestReconnect";
 const SETTINGS_KEY = "animeBlindTestSettings";
 const SOURCE_URL = "https://github.com/TheGallux/AnimeBlindTest";
+
 const INVITE_PATH = /^\/invite\/([A-Za-z0-9]{6})\/?$/;
 
 function inviteFromLocation(): string {
@@ -81,6 +96,8 @@ export default function App() {
     // --------------------------------------------------
     // State
     // --------------------------------------------------
+
+    const [lang, setLang] = useState<Lang>(detectLanguage);
 
     const [name, setName] = useState("");
     const [code, setCode] = useState(inviteFromLocation);
@@ -125,6 +142,32 @@ export default function App() {
     const [clips, setClips] = useState<Record<string, ClipState>>({});
 
     // --------------------------------------------------
+    // Translation
+    // --------------------------------------------------
+
+    // Socket handlers are registered once, so they read the language
+    // through a ref to always see the current one.
+    const langRef = useRef<Lang>(lang);
+    langRef.current = lang;
+
+    const t: Translate = (key, params) => translate(lang, key, params);
+    const tr: Translate = (key, params) => translate(langRef.current, key, params);
+
+    const changeLanguage = (next: Lang) => {
+        setLang(next);
+
+        try {
+            localStorage.setItem(LANG_KEY, next);
+        } catch {
+            // Storage unavailable: the choice just won't be remembered.
+        }
+    };
+
+    useEffect(() => {
+        document.documentElement.lang = lang;
+    }, [lang]);
+
+    // --------------------------------------------------
     // Derived values
     // --------------------------------------------------
 
@@ -142,6 +185,9 @@ export default function App() {
         (room?.phase === "between" && !isFinalBetween);
     const nextClip = room?.nextId ? clips[room.nextId] : undefined;
 
+    const guessesLabel = (n: number) =>
+        n === 1 ? t("oneGuess") : t("manyGuesses", { n });
+
     const unlockAudio = async () => {
         try {
             if (!soundContextRef.current) {
@@ -158,129 +204,6 @@ export default function App() {
             console.error("[Audio] Unlock failed:", error);
             return false;
         }
-    };
-
-    const renderLobbySettings = () => {
-        if (!room) return null;
-
-        if (!isHost) {
-            return (
-                <p className="muted">
-                    {room.mode === "first" ? "First to guess" : "Everyone guesses"}
-                    {" · "}{room.totalRounds} rounds
-                    {" · "}{room.duration}s excerpts
-                    {" · "}{room.reflectionTime}s to answer
-                    {room.randomStart ? " · random start" : ""}
-                    {room.speedScoring ? " · speed points" : ""}
-                    {room.speedScoring ? " · speed points" : ""}
-                    {room.hints ? " · hints" : ""}
-                </p>
-            );
-        }
-
-        return (
-            <div className="lobby-settings">
-                <div className="modegrid">
-                    <button
-                        type="button"
-                        className={room.mode === "first" ? "choice active" : "choice"}
-                        onClick={() => settingsPatch({ mode: "first" })}
-                    >
-                        <b>⚡ First to guess</b>
-                    </button>
-
-                    <button
-                        type="button"
-                        className={room.mode === "everyone" ? "choice active" : "choice"}
-                        onClick={() => settingsPatch({ mode: "everyone" })}
-                    >
-                        <b>👥 Everyone guesses</b>
-                    </button>
-                </div>
-
-                <div className="row">
-                    <div>
-                        <label>Number of rounds</label>
-                        <select
-                            value={room.totalRounds}
-                            onChange={e => settingsPatch({ totalRounds: Number(e.target.value) })}
-                        >
-                            {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
-                                <option key={n} value={n}>{n}</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label>Excerpt duration</label>
-                        <select
-                            value={room.duration}
-                            onChange={e => settingsPatch({ duration: Number(e.target.value) })}
-                        >
-                            {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
-                                <option key={n} value={n}>{n}s</option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-
-                <div className="row">
-                    <div>
-                        <label>Reflection time</label>
-                        <select
-                            value={room.reflectionTime}
-                            onChange={e => settingsPatch({ reflectionTime: Number(e.target.value) })}
-                        >
-                            {[10, 15, 20, 30, 45, 60].map(n => (
-                                <option key={n} value={n}>{n} seconds</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label>Maximum guesses per player</label>
-                        <select
-                            value={room.maxGuesses}
-                            onChange={e => settingsPatch({ maxGuesses: Number(e.target.value) })}
-                        >
-                            <option value={0}>Unlimited</option>
-                            {[1, 2, 3, 5, 10, 20].map(n => (
-                                <option key={n} value={n}>{n} guess{n > 1 ? "es" : ""}</option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-
-                <div className="modegrid">
-                    <button
-                        type="button"
-                        className={room.randomStart ? "choice active" : "choice"}
-                        aria-pressed={room.randomStart}
-                        onClick={() => settingsPatch({ randomStart: !room.randomStart })}
-                    >
-                        <b>🎲 Random start point</b>
-                    </button>
-
-                    <button
-                        type="button"
-                        className={room.speedScoring ? "choice active" : "choice"}
-                        aria-pressed={room.speedScoring}
-                        onClick={() => settingsPatch({ speedScoring: !room.speedScoring })}
-                    >
-                        <b>⏱ Speed points</b>
-                    </button>
-                </div>
-
-                <HintSettings
-                    enabled={room.hints}
-                    delay={room.hintDelay}
-                    interval={room.hintInterval}
-                    onEnabled={value => settingsPatch({ hints: value })}
-                    onDelay={value => settingsPatch({ hintDelay: value })}
-                    onInterval={value => settingsPatch({ hintInterval: value })}
-                />
-            </div>
-        );
     };
 
     // --------------------------------------------------
@@ -413,9 +336,15 @@ export default function App() {
         socketRef.current?.emit("room:settings", patch);
 
     const kickPlayer = (id: string, playerName: string) => {
-        if (window.confirm(`Remove ${playerName} from the room?`)) {
+        if (window.confirm(t("confirmRemove", { name: playerName }))) {
             socketRef.current?.emit("player:kick", { playerId: id });
         }
+    };
+
+    const copyText = (text: string, kind: "code" | "link") => {
+        void navigator.clipboard?.writeText(text);
+        setCopied(kind);
+        window.setTimeout(() => setCopied(""), 1500);
     };
 
     // --------------------------------------------------
@@ -455,22 +384,22 @@ export default function App() {
             event.preventDefault();
 
             setActiveSuggestion(current =>
-                                current >= suggestions.length - 1 ? 0 : current + 1
-                               );
+                current >= suggestions.length - 1 ? 0 : current + 1
+            );
         }
 
         if (event.key === "ArrowUp" && suggestions.length > 0) {
             event.preventDefault();
 
             setActiveSuggestion(current =>
-                                current <= 0 ? suggestions.length - 1 : current - 1
-                               );
+                current <= 0 ? suggestions.length - 1 : current - 1
+            );
         }
 
         if (
             event.key === "Enter" &&
             activeSuggestion >= 0 &&
-        suggestions[activeSuggestion]
+            suggestions[activeSuggestion]
         ) {
             event.preventDefault();
             selectSuggestion(suggestions[activeSuggestion]);
@@ -499,10 +428,12 @@ export default function App() {
         inflightRef.current.add(id);
 
         const update = (patch: Partial<ClipState>) =>
-            setClips(c => ({
-            ...c,
-            [id]: { url, status: "loading", progress: 0, ...c[id], ...patch }
-        }));
+            setClips(c => {
+                const current: ClipState =
+                    c[id] ?? { url, status: "loading", progress: 0 };
+
+                return { ...c, [id]: { ...current, ...patch } };
+            });
 
         update({ status: "loading", progress: 0 });
 
@@ -588,7 +519,7 @@ export default function App() {
                         setNotice("");
                     } else {
                         socket.emit("player:reconnect", credentials);
-                        setNotice("Reconnecting to your room...");
+                        setNotice(tr("reconnecting"));
                     }
                 } catch {
                     localStorage.removeItem(RECONNECT_KEY);
@@ -600,7 +531,7 @@ export default function App() {
 
         socket.on("connect_error", error => {
             console.error("[Socket.IO] Connection failed:", error.message);
-            setNotice("Server connection failed. Please refresh.");
+            setNotice(tr("serverFailed"));
         });
 
         socket.on("autocomplete:results", (results: string[]) => {
@@ -628,13 +559,13 @@ export default function App() {
                 applyRoom(joinedRoom);
                 setIsHost(host);
                 setMyId(playerId);
+                setInviteCode("");
+                window.history.replaceState(null, "", "/");
                 setNotice("");
                 setAnswer("");
                 setOpeningTitle("");
                 setAnswerImage("");
                 setGuess("");
-                setInviteCode("");
-                window.history.replaceState(null, "", "/");
 
                 localStorage.setItem(
                     RECONNECT_KEY,
@@ -651,7 +582,7 @@ export default function App() {
         });
 
         socket.on("app:error", (message: string) => {
-            setNotice(message);
+            setNotice(translateServerMessage(langRef.current, message));
         });
 
         socket.on(
@@ -667,7 +598,7 @@ export default function App() {
 
                 setClipDuration(clipLength || 10);
 
-                setNotice(`Round ${round} of ${totalRounds}`);
+                setNotice(tr("roundOf", { round, total: totalRounds }));
 
                 setTimeLeft(Math.ceil(remainingMs / 1000));
             }
@@ -681,7 +612,7 @@ export default function App() {
             const objectUrl = pendingMediaRef.current.get(id);
 
             if (!objectUrl) {
-                setNotice("The opening wasn't downloaded. Leave and rejoin the room.");
+                setNotice(tr("notDownloaded"));
                 return;
             }
 
@@ -708,12 +639,12 @@ export default function App() {
             audio.currentTime = 0;
 
             void audio.play()
-            .then(() => setAudioNeedsGesture(false))
-            .catch(error => {
-                console.error("[Audio] Replay failed:", error);
-                setAudioNeedsGesture(true);
-                setNotice("Click Play opening to start the audio.");
-            });
+                .then(() => setAudioNeedsGesture(false))
+                .catch(error => {
+                    console.error("[Audio] Replay failed:", error);
+                    setAudioNeedsGesture(true);
+                    setNotice(tr("clickPlayStart"));
+                });
         });
 
         socket.on(
@@ -742,8 +673,8 @@ export default function App() {
 
                 setNotice(
                     final
-                        ? "Game finished!"
-                        : "Round finished - waiting for the host."
+                        ? tr("gameFinished")
+                        : tr("roundFinished")
                 );
             }
         );
@@ -757,7 +688,7 @@ export default function App() {
                 correct: boolean;
                 message: string;
             }) => {
-                setNotice(message);
+                setNotice(translateServerMessage(langRef.current, message));
 
                 if (correct) {
                     setGuess("");
@@ -775,11 +706,11 @@ export default function App() {
         socket.on("session:expired", (message: string) => {
             localStorage.removeItem(RECONNECT_KEY);
             setRoom(null);
-            setNotice(message);
+            setNotice(translateServerMessage(langRef.current, message));
         });
 
         socket.on("host:disconnected", () => {
-            setNotice("The host disconnected.");
+            setNotice(tr("hostDisconnected"));
         });
 
         return () => {
@@ -798,7 +729,7 @@ export default function App() {
         const tick = () =>
             setTimeLeft(
                 Math.max(0, Math.ceil((localDeadline - Date.now()) / 1000))
-        );
+            );
 
         tick();
         const timer = window.setInterval(tick, 200);
@@ -820,16 +751,16 @@ export default function App() {
         audio.currentTime = 0;
 
         void audio.play()
-        .then(() => {
-            setAudioNeedsGesture(false);
-            console.log("[Audio] Playback started");
-        })
-        .catch(error => {
-            console.error("[Audio] Playback failed:", error);
+            .then(() => {
+                setAudioNeedsGesture(false);
+                console.log("[Audio] Playback started");
+            })
+            .catch(error => {
+                console.error("[Audio] Playback failed:", error);
 
-            setAudioNeedsGesture(true);
-            setNotice("Click Play opening to enable music.");
-        });
+                setAudioNeedsGesture(true);
+                setNotice(tr("clickPlayEnable"));
+            });
     }, [mediaUrl, room?.phase]);
 
     // --------------------------------------------------
@@ -838,7 +769,7 @@ export default function App() {
 
     const createRoom = () => {
         if (!name.trim()) {
-            setNotice("Choose a username first.");
+            setNotice(t("chooseUsername"));
             return;
         }
 
@@ -861,7 +792,7 @@ export default function App() {
 
     const joinRoom = () => {
         if (!name.trim()) {
-            setNotice("Choose a username first.");
+            setNotice(t("chooseUsername"));
             return;
         }
 
@@ -875,7 +806,7 @@ export default function App() {
 
     const joinInvite = () => {
         if (!name.trim()) {
-            setNotice("Choose a username first.");
+            setNotice(t("chooseUsername"));
             return;
         }
 
@@ -891,12 +822,6 @@ export default function App() {
         setInviteCode("");
         setCode("");
         window.history.replaceState(null, "", "/");
-    };
-
-    const copyText = (text: string, kind: "code" | "link") => {
-        void navigator.clipboard?.writeText(text);
-        setCopied(kind);
-        window.setTimeout(() => setCopied(""), 1500);
     };
 
     const submitGuess = (event: React.FormEvent) => {
@@ -962,13 +887,13 @@ export default function App() {
     };
 
     // --------------------------------------------------
-    // Reusable player list
+    // Reusable pieces
     // --------------------------------------------------
 
     const renderFinalLeaderboard = () => (
         <div className="panel final-leaderboard">
-            <span className="eyebrow">GAME OVER</span>
-            <h2>🏆 Final Leaderboard</h2>
+            <span className="eyebrow">{t("gameOver")}</span>
+            <h2>{t("finalLeaderboard")}</h2>
 
             {sortedPlayers.map((player, index) => (
                 <div
@@ -986,7 +911,7 @@ export default function App() {
                     <div className="final-identity">
                         <b>{player.name}</b>
                         <small>
-                            {index === 0 ? "WINNER" : "PLAYER"}
+                            {index === 0 ? t("winner") : t("player")}
                         </small>
                     </div>
 
@@ -996,11 +921,135 @@ export default function App() {
 
             {isHost && (
                 <button className="primary" onClick={restartGame}>
-                    Play again <span>↻</span>
+                    {t("playAgain")} <span>↻</span>
                 </button>
             )}
         </div>
     );
+
+    const renderLobbySettings = () => {
+        if (!room) return null;
+
+        if (!isHost) {
+            const parts = [
+                room.mode === "first" ? t("summaryFirst") : t("summaryEveryone"),
+                t("summaryRounds", { n: room.totalRounds }),
+                t("summaryExcerpt", { n: room.duration }),
+                t("summaryAnswer", { n: room.reflectionTime })
+            ];
+
+            if (room.randomStart) parts.push(t("summaryRandom"));
+            if (room.speedScoring) parts.push(t("summarySpeed"));
+            if (room.hints) parts.push(t("summaryHints"));
+
+            return <p className="muted">{parts.join(" · ")}</p>;
+        }
+
+        return (
+            <div className="lobby-settings">
+                <div className="modegrid">
+                    <button
+                        type="button"
+                        className={room.mode === "first" ? "choice active" : "choice"}
+                        onClick={() => settingsPatch({ mode: "first" })}
+                    >
+                        <b>{t("modeFirst")}</b>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={room.mode === "everyone" ? "choice active" : "choice"}
+                        onClick={() => settingsPatch({ mode: "everyone" })}
+                    >
+                        <b>{t("modeEveryone")}</b>
+                    </button>
+                </div>
+
+                <div className="row">
+                    <div>
+                        <label>{t("rounds")}</label>
+                        <select
+                            value={room.totalRounds}
+                            onChange={e => settingsPatch({ totalRounds: Number(e.target.value) })}
+                        >
+                            {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
+                                <option key={n} value={n}>{n}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>{t("excerptDuration")}</label>
+                        <select
+                            value={room.duration}
+                            onChange={e => settingsPatch({ duration: Number(e.target.value) })}
+                        >
+                            {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
+                                <option key={n} value={n}>{t("secondsShort", { n })}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="row">
+                    <div>
+                        <label>{t("reflectionTime")}</label>
+                        <select
+                            value={room.reflectionTime}
+                            onChange={e => settingsPatch({ reflectionTime: Number(e.target.value) })}
+                        >
+                            {[10, 15, 20, 30, 45, 60].map(n => (
+                                <option key={n} value={n}>{t("seconds", { n })}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>{t("maxGuesses")}</label>
+                        <select
+                            value={room.maxGuesses}
+                            onChange={e => settingsPatch({ maxGuesses: Number(e.target.value) })}
+                        >
+                            <option value={0}>{t("unlimited")}</option>
+                            {[1, 2, 3, 5, 10, 20].map(n => (
+                                <option key={n} value={n}>{guessesLabel(n)}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="modegrid">
+                    <button
+                        type="button"
+                        className={room.randomStart ? "choice active" : "choice"}
+                        aria-pressed={room.randomStart}
+                        onClick={() => settingsPatch({ randomStart: !room.randomStart })}
+                    >
+                        <b>{t("randomStart")}</b>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={room.speedScoring ? "choice active" : "choice"}
+                        aria-pressed={room.speedScoring}
+                        onClick={() => settingsPatch({ speedScoring: !room.speedScoring })}
+                    >
+                        <b>{t("speedPoints")}</b>
+                    </button>
+                </div>
+
+                <HintSettings
+                    t={t}
+                    enabled={room.hints}
+                    delay={room.hintDelay}
+                    interval={room.hintInterval}
+                    onEnabled={value => settingsPatch({ hints: value })}
+                    onDelay={value => settingsPatch({ hintDelay: value })}
+                    onInterval={value => settingsPatch({ hintInterval: value })}
+                />
+            </div>
+        );
+    };
 
     // --------------------------------------------------
     // Main render
@@ -1014,13 +1063,27 @@ export default function App() {
 
                     <div>
                         <b>OP BLIND TEST</b>
-                        <small>ANIME OPENING PARTY</small>
+                        <small>{t("tagline")}</small>
                     </div>
                 </div>
 
-                <span className="pill">
-                    PRIVATE ROOMS · NO ACCOUNTS
-                </span>
+                <div className="header-tools">
+                    <span className="pill">{t("pill")}</span>
+
+                    <div className="lang" role="group" aria-label={t("language")}>
+                        {(["en", "fr"] as Lang[]).map(option => (
+                            <button
+                                key={option}
+                                type="button"
+                                className={lang === option ? "active" : ""}
+                                aria-pressed={lang === option}
+                                onClick={() => changeLanguage(option)}
+                            >
+                                {option.toUpperCase()}
+                            </button>
+                        ))}
+                    </div>
+                </div>
             </header>
 
             {/* HOME SCREEN */}
@@ -1028,239 +1091,234 @@ export default function App() {
                 <section className="home">
                     <div className="hero">
                         <div className="eyebrow">
-                            🎧 THE ULTIMATE ANIME QUIZ
+                            {t("heroEyebrow")}
                         </div>
 
                         <h1>
-                            How well do you
+                            {t("heroTitle1")}
                             <br />
-                            <em>know your OPs?</em>
+                            <em>{t("heroTitle2")}</em>
                         </h1>
 
                         <p>
-                            Create a private room, invite your friends,
-                            and prove your anime knowledge.
+                            {t("heroText")}
                         </p>
                     </div>
 
                     <div className="panel setup">
-                        <label>Your username</label>
+                        <label>{t("username")}</label>
 
                         <input
                             value={name}
                             onChange={event => setName(event.target.value)}
                             maxLength={20}
-                            placeholder="e.g. senpai42"
+                            placeholder={t("usernamePlaceholder")}
                         />
 
                         {inviteCode && (
                             <div className="invite">
-                                <span className="eyebrow">🎟 YOU'RE INVITED</span>
+                                <span className="eyebrow">{t("inviteEyebrow")}</span>
 
-                                <p>
-                                    Room <b>{inviteCode}</b> is waiting for you.
-                                </p>
+                                <p>{t("inviteText", { code: inviteCode })}</p>
 
                                 <button className="primary full" autoFocus onClick={joinInvite}>
-                                    Join room {inviteCode} <span>→</span>
+                                    {t("inviteJoin", { code: inviteCode })} <span>→</span>
                                 </button>
 
                                 <button type="button" className="quiet" onClick={dismissInvite}>
-                                    Create my own room instead
+                                    {t("inviteDismiss")}
                                 </button>
 
                                 {notice && <p className="notice">{notice}</p>}
                             </div>
                         )}
 
-                        {!inviteCode && (<div>
-                            <div className="divider" />
+                        <div className="divider" />
 
-                            <h3>Create a room</h3>
+                        <h3>{t("createRoomTitle")}</h3>
 
-                            <label>Game mode</label>
+                        <label>{t("gameMode")}</label>
 
-                            <div className="modegrid">
-                                <button
-                                    className={
-                                        mode === "first"
-                                            ? "choice active"
-                                            : "choice"
+                        <div className="modegrid">
+                            <button
+                                className={
+                                    mode === "first"
+                                        ? "choice active"
+                                        : "choice"
+                                }
+                                onClick={() => setMode("first")}
+                            >
+                                <b>{t("modeFirst")}</b>
+                                <small>
+                                    {t("modeFirstText")}
+                                </small>
+                            </button>
+
+                            <button
+                                className={
+                                    mode === "everyone"
+                                        ? "choice active"
+                                        : "choice"
+                                }
+                                onClick={() => setMode("everyone")}
+                            >
+                                <b>{t("modeEveryone")}</b>
+                                <small>
+                                    {t("modeEveryoneText")}
+                                </small>
+                            </button>
+                        </div>
+
+                        <div className="row">
+                            <div>
+                                <label>{t("rounds")}</label>
+
+                                <select
+                                    value={rounds}
+                                    onChange={event =>
+                                        setRounds(Number(event.target.value))
                                     }
-                                    onClick={() => setMode("first")}
                                 >
-                                    <b>⚡ First to guess</b>
-                                    <small>
-                                        First correct answer wins the round.
-                                    </small>
-                                </button>
+                                    {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
+                                        <option key={n} value={n}>
+                                            {n}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
-                                <button
-                                    className={
-                                        mode === "everyone"
-                                            ? "choice active"
-                                            : "choice"
+                            <div>
+                                <label>{t("excerptDuration")}</label>
+
+                                <select
+                                    value={duration}
+                                    onChange={event =>
+                                        setDuration(Number(event.target.value))
                                     }
-                                    onClick={() => setMode("everyone")}
                                 >
-                                    <b>👥 Everyone guesses</b>
-                                    <small>
-                                        Everyone can score before time runs out.
-                                    </small>
-                                </button>
+                                    {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
+                                        <option key={n} value={n}>
+                                            {t("secondsShort", { n })}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
+                        </div>
 
-                            <div className="row">
-                                <div>
-                                    <label>Number of rounds</label>
+                        <div className="row">
+                            <div>
+                                <label>{t("reflectionTime")}</label>
 
-                                    <select
-                                        value={rounds}
-                                        onChange={event =>
-                                            setRounds(Number(event.target.value))
-                                        }
-                                    >
-                                        {[5, 10, 15, 20, 25, 30, 40, 50].map(n => (
-                                            <option key={n} value={n}>
-                                                {n}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label>Excerpt duration</label>
-
-                                    <select
-                                        value={duration}
-                                        onChange={event =>
-                                            setDuration(Number(event.target.value))
-                                        }
-                                    >
-                                        {[0.5, 1, 3, 5, 10, 15, 20, 30, 45, 60].map(n => (
-                                            <option key={n} value={n}>
-                                                {n}s
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="row">
-                                <div>
-                                    <label>Reflection time</label>
-
-                                    <select
-                                        value={reflectionTime}
-                                        onChange={event =>
-                                            setReflectionTime(
-                                                Number(event.target.value)
+                                <select
+                                    value={reflectionTime}
+                                    onChange={event =>
+                                        setReflectionTime(
+                                            Number(event.target.value)
                                         )
-                                        }
-                                    >
-                                        {[10, 15, 20, 30, 45, 60].map(seconds => (
-                                            <option
-                                                key={seconds}
-                                                value={seconds}
-                                            >
-                                                {seconds} seconds
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                                    }
+                                >
+                                    {[10, 15, 20, 30, 45, 60].map(seconds => (
+                                        <option
+                                            key={seconds}
+                                            value={seconds}
+                                        >
+                                            {t("seconds", { n: seconds })}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
-                                <div>
-                                    <label>Maximum guesses per player</label>
+                            <div>
+                                <label>{t("maxGuesses")}</label>
 
-                                    <select
-                                        value={maxGuesses}
-                                        onChange={event =>
-                                            setMaxGuesses(
-                                                Number(event.target.value)
+                                <select
+                                    value={maxGuesses}
+                                    onChange={event =>
+                                        setMaxGuesses(
+                                            Number(event.target.value)
                                         )
-                                        }
-                                    >
-                                        <option value={0}>Unlimited</option>
-                                        <option value={1}>1 guess</option>
-                                        <option value={2}>2 guesses</option>
-                                        <option value={3}>3 guesses</option>
-                                        <option value={5}>5 guesses</option>
-                                        <option value={10}>10 guesses</option>
-                                        <option value={20}>20 guesses</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="modegrid">
-                                <button
-                                    type="button"
-                                    className={randomStart ? "choice active" : "choice"}
-                                    aria-pressed={randomStart}
-                                    onClick={() => setRandomStart(value => !value)}
+                                    }
                                 >
-                                    <b>🎲 Random start point</b>
-                                    <small>
-                                        {randomStart
-                                            ? "Each excerpt starts at a random moment."
-                                            : "Each excerpt starts at the beginning."}
-                                    </small>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className={speedScoring ? "choice active" : "choice"}
-                                    aria-pressed={speedScoring}
-                                    onClick={() => setSpeedScoring(value => !value)}
-                                >
-                                    <b>⏱ Speed points</b>
-                                    <small>
-                                        {speedScoring
-                                            ? "Faster answers score more, up to the reflection length."
-                                            : "Every correct answer is worth 1 point."}
-                                    </small>
-                                </button>
+                                    <option value={0}>{t("unlimited")}</option>
+                                    {[1, 2, 3, 5, 10, 20].map(n => (
+                                        <option key={n} value={n}>
+                                            {guessesLabel(n)}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
+                        </div>
 
-                            <HintSettings
-                                enabled={hints}
-                                delay={hintDelay}
-                                interval={hintInterval}
-                                onEnabled={setHints}
-                                onDelay={setHintDelay}
-                                onInterval={setHintInterval}
+                        <div className="modegrid">
+                            <button
+                                type="button"
+                                className={randomStart ? "choice active" : "choice"}
+                                aria-pressed={randomStart}
+                                onClick={() => setRandomStart(value => !value)}
+                            >
+                                <b>{t("randomStart")}</b>
+                                <small>
+                                    {randomStart
+                                        ? t("randomStartOn")
+                                        : t("randomStartOff")}
+                                </small>
+                            </button>
+
+                            <button
+                                type="button"
+                                className={speedScoring ? "choice active" : "choice"}
+                                aria-pressed={speedScoring}
+                                onClick={() => setSpeedScoring(value => !value)}
+                            >
+                                <b>{t("speedPoints")}</b>
+                                <small>
+                                    {speedScoring
+                                        ? t("speedPointsOn")
+                                        : t("speedPointsOff")}
+                                </small>
+                            </button>
+                        </div>
+
+                        <HintSettings
+                            t={t}
+                            enabled={hints}
+                            delay={hintDelay}
+                            interval={hintInterval}
+                            onEnabled={setHints}
+                            onDelay={setHintDelay}
+                            onInterval={setHintInterval}
+                        />
+
+                        <button
+                            className="primary full"
+                            onClick={createRoom}
+                        >
+                            {t("createPrivateRoom")} <span>→</span>
+                        </button>
+
+                        <div className="divider" />
+
+                        <h3>{t("joinRoomTitle")}</h3>
+
+                        <div className="joinrow">
+                            <input
+                                value={code}
+                                onChange={event =>
+                                    setCode(event.target.value.toUpperCase())
+                                }
+                                maxLength={6}
+                                placeholder={t("roomCodePlaceholder")}
                             />
 
                             <button
-                                className="primary full"
-                                onClick={createRoom}
+                                className="secondary"
+                                onClick={joinRoom}
                             >
-                                Create private room <span>→</span>
+                                {t("joinRoom")}
                             </button>
+                        </div>
 
-                            <div className="divider" />
-
-                            <h3>Join a room</h3>
-
-                            <div className="joinrow">
-                                <input
-                                    value={code}
-                                    onChange={event =>
-                                        setCode(event.target.value.toUpperCase())
-                                    }
-                                    maxLength={6}
-                                    placeholder="ROOM CODE"
-                                />
-
-                                <button
-                                    className="secondary"
-                                    onClick={joinRoom}
-                                >
-                                    Join room
-                                </button>
-                            </div>
-
-                            {notice && <p className="notice">{notice}</p>}
-                        </div>)}
+                        {notice && !inviteCode && <p className="notice">{notice}</p>}
                     </div>
                 </section>
             )}
@@ -1271,33 +1329,41 @@ export default function App() {
                     {/* Room header */}
                     <div className="gamebar">
                         <div>
-                            <span className="eyebrow">ROOM CODE</span>
+                            <span className="eyebrow">{t("roomCode")}</span>
                             <strong className="roomcode">
                                 {room.code}
                             </strong>
 
-                            <button className="copy" onClick={() => copyText(room.code, "code")}>
-                                {copied === "code" ? "Copied ✓" : "Copy"}
+                            <button
+                                className="copy"
+                                onClick={() => copyText(room.code, "code")}
+                            >
+                                {copied === "code" ? t("copied") : t("copy")}
                             </button>
 
                             <button
                                 className="copy"
-                                onClick={() => copyText(`${window.location.origin}/invite/${room.code}`, "link")}
+                                onClick={() =>
+                                    copyText(
+                                        `${window.location.origin}/invite/${room.code}`,
+                                        "link"
+                                    )
+                                }
                             >
-                                {copied === "link" ? "Copied ✓" : "Copy invite link"}
+                                {copied === "link" ? t("copied") : t("copyInvite")}
                             </button>
                         </div>
 
                         <div className="roundcount">
                             {room.phase === "lobby"
-                                ? "LOBBY"
+                                ? t("lobbyLabel")
                                 : room.phase === "finished"
-                                    ? "FINAL RESULTS"
-                                    : `ROUND ${room.round} / ${room.totalRounds}`}
+                                    ? t("finalResults")
+                                    : t("roundCount", { n: room.round, total: room.totalRounds })}
                         </div>
 
                         <button className="quiet" onClick={leaveRoom}>
-                            Leave room ↗
+                            {t("leaveRoom")}
                         </button>
                     </div>
 
@@ -1312,17 +1378,16 @@ export default function App() {
                     {room.phase === "lobby" && (
                         <div className="panel lobby">
                             <div className="eyebrow">
-                                THE CREW IS ASSEMBLING
+                                {t("crewAssembling")}
                             </div>
 
                             <h2>
-                                Waiting for players
+                                {t("waitingForPlayers")}
                                 <span className="dot">.</span>
                             </h2>
 
                             <p>
-                                Share the room code with your friends to invite
-                                them.
+                                {t("shareCode")}
                             </p>
 
                             <div className="players">
@@ -1340,7 +1405,7 @@ export default function App() {
                                             <button
                                                 type="button"
                                                 className="quiet"
-                                                title="Remove player"
+                                                title={t("removePlayer")}
                                                 onClick={() => kickPlayer(player.id, player.name)}
                                             >
                                                 ✕
@@ -1348,7 +1413,7 @@ export default function App() {
                                         )}
                                         {player.id === room.hostId && (
                                             <span className="hosttag">
-                                                HOST
+                                                {t("hostTag")}
                                             </span>
                                         )}
                                     </div>
@@ -1356,6 +1421,7 @@ export default function App() {
                             </div>
 
                             {renderLobbySettings()}
+
                             {isHost ? (
                                 <button
                                     className="primary"
@@ -1363,12 +1429,11 @@ export default function App() {
                                         socketRef.current?.emit("game:start")
                                     }
                                 >
-                                    Start game <span>→</span>
+                                    {t("startGame")} <span>→</span>
                                 </button>
                             ) : (
                                 <p className="muted">
-                                    The host will start the game when everyone
-                                    is ready.
+                                    {t("waitingForHost")}
                                 </p>
                             )}
                         </div>
@@ -1378,376 +1443,392 @@ export default function App() {
                     {(room.phase === "playing" ||
                       room.phase === "loading" ||
                       room.phase === "between") && (
-                          <div className="playgrid">
-                              <div className="panel stage">
-                                  <div className="stagehead">
-                                      <span className="eyebrow">
-                                          {room.phase === "playing"
-                                              ? "NOW PLAYING"
-                                              : room.phase === "loading"
-                                                  ? "GET READY"
-                                                  : "ROUND COMPLETE"}
-                                      </span>
+                        <div className="playgrid">
+                            <div className="panel stage">
+                                <div className="stagehead">
+                                    <span className="eyebrow">
+                                        {room.phase === "playing"
+                                            ? t("nowPlaying")
+                                            : room.phase === "loading"
+                                                ? t("getReady")
+                                                : t("roundComplete")}
+                                    </span>
 
-                                      <span className="timer">
-                                          {room.phase === "playing"
-                                              ? `${timeLeft}s`
-                                              : "-"}
-                                      </span>
-                                  </div>
+                                    <span className="timer">
+                                        {room.phase === "playing"
+                                            ? t("secondsShort", { n: timeLeft })
+                                            : "-"}
+                                    </span>
+                                </div>
 
-                                  <div className="disc">
-                                      <div className="discinner">♪</div>
-                                  </div>
+                                <div className="disc">
+                                    <div className="discinner">♪</div>
+                                </div>
 
-                                  <h2>
-                                      {room.phase === "playing"
-                                          ? "Name that anime!"
-                                          : room.phase === "loading"
-                                              ? "Downloading the opening..."
-                                              : "Nice round."}
-                                  </h2>
+                                <h2>
+                                    {room.phase === "playing"
+                                        ? t("nameThatAnime")
+                                        : room.phase === "loading"
+                                            ? t("downloadingOpening")
+                                            : t("niceRound")}
+                                </h2>
 
-                                  <p>
-                                      {room.phase === "playing"
-                                          ? "Listen to the opening and guess the anime title."
-                                          : "Waiting for the host to start the next round."}
-                                  </p>
+                                <p>
+                                    {room.phase === "playing"
+                                        ? t("listenPrompt")
+                                        : t("waitingNextRound")}
+                                </p>
 
-                                  {room.phase === "playing" && room.hint && (
-                                      <div className="hint">{room.hint}</div>
-                                  )}
+                                {room.phase === "playing" && room.hint && (
+                                    <div className="hint">{room.hint}</div>
+                                )}
 
-                                  {/* Hidden audio player */}
-                                  <audio
-                                      ref={audioRef}
-                                      volume={volume}
-                                      onTimeUpdate={event => {
-                                          const audio = event.currentTarget;
+                                {/* Hidden audio player */}
+                                <audio
+                                    ref={audioRef}
+                                    onTimeUpdate={event => {
+                                        const audio = event.currentTarget;
 
-                                          if (
-                                              audio.currentTime >= clipDuration
-                                          ) {
-                                              audio.pause();
-                                              audio.currentTime = 0;
-                                          }
-                                      }}
-                                  />
+                                        if (
+                                            audio.currentTime >= clipDuration
+                                        ) {
+                                            audio.pause();
+                                            audio.currentTime = 0;
+                                        }
+                                    }}
+                                />
 
-                                  {/* Volume */}
-                                  <div className="volume-control">
-                                      <span>🔈</span>
-                                      <input
-                                          id="volume-setting"
-                                          type="range"
-                                          min="0"
-                                          max="1"
-                                          step="0.01"
-                                          value={volume}
-                                          onChange={event => setVolume(Number(event.target.value))}
-                                      />
-                                      <span>🔊</span>
-                                  </div>
+                                {/* Volume */}
+                                <div className="volume-control">
+                                    <span>🔈</span>
+                                    <input
+                                        id="volume-setting"
+                                        type="range"
+                                        min="0"
+                                        max="1"
+                                        step="0.01"
+                                        value={volume}
+                                        onChange={event => setVolume(Number(event.target.value))}
+                                    />
+                                    <span>🔊</span>
+                                </div>
 
-                                  {/* Fallback activate autoplay */}
-                                  {audioNeedsGesture && room.phase === "playing" && (
-                                      <button
-                                          className="primary"
-                                          onClick={() => {
-                                              const audio = audioRef.current;
-                                              if (!audio) return;
+                                {/* Fallback activate autoplay */}
+                                {audioNeedsGesture && room.phase === "playing" && (
+                                    <button
+                                        className="primary"
+                                        onClick={() => {
+                                            const audio = audioRef.current;
+                                            if (!audio) return;
 
-                                              void audio.play()
-                                              .then(() => {
-                                                  setAudioNeedsGesture(false);
-                                                  setNotice("");
-                                              })
-                                              .catch(error => {
-                                                  console.error("[Audio] Manual playback failed:", error);
-                                                  setNotice("Unable to play this opening.");
-                                              });
-                                          }}
-                                      >
-                                          ▶ Play opening
-                                      </button>
-                                  )}
+                                            void audio.play()
+                                                .then(() => {
+                                                    setAudioNeedsGesture(false);
+                                                    setNotice("");
+                                                })
+                                                .catch(error => {
+                                                    console.error("[Audio] Manual playback failed:", error);
+                                                    setNotice(t("unableToPlay"));
+                                                });
+                                        }}
+                                    >
+                                        {t("playOpening")}
+                                    </button>
+                                )}
 
-                                  {/* Host controls */}
-                                  {isHost && room.phase === "playing" && (
-                                      <div className="host-controls">
-                                          <button
-                                              className="secondary replay"
-                                              onClick={replayAudio}
-                                          >
-                                              ↻ Replay excerpt from start
-                                          </button>
+                                {/* Host controls */}
+                                {isHost && room.phase === "playing" && (
+                                    <div className="host-controls">
+                                        <button
+                                            className="secondary replay"
+                                            onClick={replayAudio}
+                                        >
+                                            {t("replayExcerpt")}
+                                        </button>
 
-                                          <button
-                                              className="skip-button"
-                                              onClick={skipRound}
-                                          >
-                                              Skip round
-                                          </button>
-                                      </div>
-                                  )}
+                                        <button
+                                            className="skip-button"
+                                            onClick={skipRound}
+                                        >
+                                            {t("skipRound")}
+                                        </button>
+                                    </div>
+                                )}
 
-                                  {/* Guess form */}
-                                  {room.phase === "playing" && (
-                                      <form
-                                          className="guessform"
-                                          onSubmit={submitGuess}
-                                      >
-                                          <div className="autocomplete">
-                                              <input
-                                                  type="text"
-                                                  value={guess}
-                                                  ref={guessInputRef}
-                                                  onChange={event =>
-                                                      setGuess(event.target.value)
-                                                  }
-                                                  onKeyDown={handleGuessKeyDown}
-                                                  placeholder="Type the anime name..."
-                                                  autoComplete="off"
-                                                  disabled={!!me?.guessed}
-                                                  role="combobox"
-                                                  aria-autocomplete="list"
-                                                  aria-expanded={
-                                                      suggestions.length > 0
-                                                  }
-                                                  autoCapitalize="off"
-                                                  autoCorrect="off"
-                                                  spellCheck={false}
-                                                  enterKeyHint="send"
-                                              />
+                                {/* Guess form */}
+                                {room.phase === "playing" && (
+                                    <form
+                                        className="guessform"
+                                        onSubmit={submitGuess}
+                                    >
+                                        <div className="autocomplete">
+                                            <input
+                                                type="text"
+                                                value={guess}
+                                                ref={guessInputRef}
+                                                onChange={event =>
+                                                    setGuess(event.target.value)
+                                                }
+                                                onKeyDown={handleGuessKeyDown}
+                                                placeholder={t("guessPlaceholder")}
+                                                autoComplete="off"
+                                                disabled={!!me?.guessed}
+                                                role="combobox"
+                                                aria-autocomplete="list"
+                                                aria-expanded={
+                                                    suggestions.length > 0
+                                                }
+                                                autoCapitalize="off"
+                                                autoCorrect="off"
+                                                spellCheck={false}
+                                                enterKeyHint="send"
+                                            />
 
-                                              {suggestions.length > 0 &&
-                                                  !me?.guessed && (
-                                                      <div
-                                                          className="autocomplete-dropdown"
-                                                          role="listbox"
-                                                      >
-                                                          {suggestions.map(
-                                                              (suggestion, index) => (
-                                                                  <button
-                                                                      key={suggestion}
-                                                                      type="button"
-                                                                      className={
-                                                                          index ===
-                                                                          activeSuggestion
-                                                                              ? "autocomplete-option active"
-                                                                              : "autocomplete-option"
-                                                                      }
-                                                                      role="option"
-                                                                      aria-selected={
-                                                                          index ===
-                                                                          activeSuggestion
-                                                                      }
-                                                                      onMouseDown={event =>
-                                                                          event.preventDefault()
-                                                                      }
-                                                                      onClick={() =>
-                                                                          selectSuggestion(
-                                                                              suggestion
-                                                                      )
-                                                                      }
-                                                                  >
-                                                                      {suggestion}
-                                                                  </button>
-                                                              )
-                                                          )}
-                                                      </div>
-                                              )}
-                                          </div>
+                                            {suggestions.length > 0 &&
+                                                !me?.guessed && (
+                                                    <div
+                                                        className="autocomplete-dropdown"
+                                                        role="listbox"
+                                                    >
+                                                        {suggestions.map(
+                                                            (suggestion, index) => (
+                                                                <button
+                                                                    key={suggestion}
+                                                                    type="button"
+                                                                    className={
+                                                                        index ===
+                                                                        activeSuggestion
+                                                                            ? "autocomplete-option active"
+                                                                            : "autocomplete-option"
+                                                                    }
+                                                                    role="option"
+                                                                    aria-selected={
+                                                                        index ===
+                                                                        activeSuggestion
+                                                                    }
+                                                                    onMouseDown={event =>
+                                                                        event.preventDefault()
+                                                                    }
+                                                                    onClick={() =>
+                                                                        selectSuggestion(
+                                                                            suggestion
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {suggestion}
+                                                                </button>
+                                                            )
+                                                        )}
+                                                    </div>
+                                                )}
+                                        </div>
 
-                                          <button
-                                              className="primary"
-                                              type="submit"
-                                              disabled={
-                                                  !!me?.guessed ||
-                                                  !guess.trim()
-                                              }
-                                          >
-                                              Guess
-                                          </button>
-                                      </form>
-                                  )}
+                                        <button
+                                            className="primary"
+                                            type="submit"
+                                            disabled={
+                                                !!me?.guessed ||
+                                                !guess.trim()
+                                            }
+                                        >
+                                            {t("guessButton")}
+                                        </button>
+                                    </form>
+                                )}
 
-                                  {me?.guessed &&
-                                      room.phase === "playing" && (
-                                          <div className="success">
-                                              ✓ Correct - you've scored this
-                                              round!
-                                          </div>
-                                  )}
+                                {me?.guessed &&
+                                    room.phase === "playing" && (
+                                        <div className="success">
+                                            {t("youScored")}
+                                        </div>
+                                    )}
 
-                                  {/* Answer and anime artwork are only shown after the round */}
-                                  {answer && room.phase === "between" && (
-                                      <div className="answer">
-                                          {answerImage && (
-                                              <img
-                                                  src={answerImage}
-                                                  alt={`${answer} artwork`}
-                                                  className="answer-image"
-                                                  loading="lazy"
-                                              />
-                                          )}
+                                {/* Answer and anime artwork are only shown after the round */}
+                                {answer && room.phase === "between" && (
+                                    <div className="answer">
+                                        {answerImage && (
+                                            <img
+                                                src={answerImage}
+                                                alt={t("artworkAlt", { answer })}
+                                                className="answer-image"
+                                                loading="lazy"
+                                            />
+                                        )}
 
-                                          <div className="answer-info">
-                                              <div className="round-winners">
-                                                  <small>🏆 ROUND WINNER{roundWinners.length > 1 ? "S" : ""}</small>
+                                        <div className="answer-info">
+                                            <div className="round-winners">
+                                                <small>
+                                                    {roundWinners.length > 1
+                                                        ? t("winnerMany")
+                                                        : t("winnerOne")}
+                                                </small>
 
-                                                  {roundWinners.length > 0 ? (
-                                                      <p>
-                                                          <b>{roundWinners.join(", ")}</b>
-                                                      </p>
-                                                  ) : (
-                                                      <p>Nobody got it this round.</p>
-                                                  )}
-                                              </div>
+                                                {roundWinners.length > 0 ? (
+                                                    <p>
+                                                        <b>{roundWinners.join(", ")}</b>
+                                                    </p>
+                                                ) : (
+                                                    <p>{t("nobodyGotIt")}</p>
+                                                )}
+                                            </div>
 
-                                              <div>
-                                                  <small>THE ANSWER</small>
-                                                  <p><b>{answer}</b></p>
-                                              </div>
+                                            <div>
+                                                <small>{t("theAnswer")}</small>
+                                                <p><b>{answer}</b></p>
+                                            </div>
 
-                                              {openingTitle && (
-                                                  <div>
-                                                      <small>OPENING</small>
-                                                      <p>{openingTitle}</p>
-                                                  </div>
-                                              )}
-                                          </div>
-                                      </div>
-                                  )}
+                                            {openingTitle && (
+                                                <div>
+                                                    <small>{t("opening")}</small>
+                                                    <p>{openingTitle}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
 
-                                  {/* Preload status */}
-                                  {preparingNext && (
-                                      <div className="preload">
-                                          <small>
-                                              {nextClip?.status === "loading"
-                                                  ? `Downloading opening... ${nextClip.progress}%`
-                                                  : nextClip?.status === "ready"
-                                                      ? "✓ Opening downloaded"
-                                                      : nextClip?.status === "error"
-                                                          ? "Download failed"
-                                                          : "Preparing opening..."}
-                                          </small>
+                                {/* Preload status */}
+                                {preparingNext && (
+                                    <div className="preload">
+                                        <small>
+                                            {nextClip?.status === "loading"
+                                                ? t("preloadDownloading", { n: nextClip.progress })
+                                                : nextClip?.status === "ready"
+                                                    ? t("preloadReady")
+                                                    : nextClip?.status === "error"
+                                                        ? t("preloadFailed")
+                                                        : t("preloadPreparing")}
+                                        </small>
 
-                                          <p>{readyCount} / {connectedPlayers.length} players ready</p>
+                                        <p>
+                                            {t("playersReady", {
+                                                ready: readyCount,
+                                                total: connectedPlayers.length
+                                            })}
+                                        </p>
 
-                                          {nextClip?.status === "error" && room.nextId && (
-                                              <button
-                                                  className="secondary"
-                                                  onClick={() => retryPreload(room.nextId!)}
-                                              >
-                                                  Retry download
-                                              </button>
-                                          )}
-                                      </div>
-                                  )}
+                                        {nextClip?.status === "error" && room.nextId && (
+                                            <button
+                                                className="secondary"
+                                                onClick={() => retryPreload(room.nextId!)}
+                                            >
+                                                {t("retryDownload")}
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
 
-                                  {notice && <p className="notice">{notice}</p>}
+                                {notice && <p className="notice">{notice}</p>}
 
-                                  {/* Host next round button */}
-                                  {isHost && (room.phase === "between" || room.phase === "loading") && (
-                                      <button
-                                          className="primary next"
-                                          disabled={!isFinalBetween && !room.canLaunch}
-                                          onClick={() => {
-                                              if (isFinalBetween) {
-                                                  socketRef.current?.emit("game:show-leaderboard");
-                                              } else {
-                                                  nextRound();
-                                              }
-                                          }}
-                                      >
-                                          {isFinalBetween
-                                              ? "Show leaderboard 🏆"
-                                              : !room.canLaunch
-                                                  ? `Waiting for downloads (${readyCount}/${connectedPlayers.length})`
-                                                  : room.phase === "loading"
-                                                      ? "Start round →"
-                                                      : "Next round →"}
-                                      </button>
-                                  )}
-                              </div>
+                                {/* Host next round button */}
+                                {isHost && (room.phase === "between" || room.phase === "loading") && (
+                                    <button
+                                        className="primary next"
+                                        disabled={!isFinalBetween && !room.canLaunch}
+                                        onClick={() => {
+                                            if (isFinalBetween) {
+                                                socketRef.current?.emit("game:show-leaderboard");
+                                            } else {
+                                                nextRound();
+                                            }
+                                        }}
+                                    >
+                                        {isFinalBetween
+                                            ? t("showLeaderboard")
+                                            : !room.canLaunch
+                                                ? t("waitingDownloads", {
+                                                    ready: readyCount,
+                                                    total: connectedPlayers.length
+                                                })
+                                                : room.phase === "loading"
+                                                    ? t("startRound")
+                                                    : t("nextRound")}
+                                    </button>
+                                )}
+                            </div>
 
-                              {/* Live scoreboard */}
-                              <aside className="panel scoreboard">
-                                  <div className="scorehead">
-                                      <div>
-                                          <span className="eyebrow">
-                                              LIVE RANKING
-                                          </span>
-                                          <h3>Players</h3>
-                                      </div>
+                            {/* Live scoreboard */}
+                            <aside className="panel scoreboard">
+                                <div className="scorehead">
+                                    <div>
+                                        <span className="eyebrow">
+                                            {t("liveRanking")}
+                                        </span>
+                                        <h3>{t("players")}</h3>
+                                    </div>
 
-                                      <span className="count">
-                                          {room.players.length}
-                                      </span>
-                                  </div>
+                                    <span className="count">
+                                        {room.players.length}
+                                    </span>
+                                </div>
 
-                                  {sortedPlayers.map((player, index) => (
-                                      <div
-                                          className="scoreplayer"
-                                          key={player.id}
-                                      >
-                                          <span className="rank">
-                                              {index + 1}
-                                          </span>
+                                {sortedPlayers.map((player, index) => (
+                                    <div
+                                        className="scoreplayer"
+                                        key={player.id}
+                                    >
+                                        <span className="rank">
+                                            {index + 1}
+                                        </span>
 
-                                          <span className="avatar">
-                                              {player.name
-                                                  .slice(0, 1)
-                                                  .toUpperCase()}
-                                          </span>
+                                        <span className="avatar">
+                                            {player.name
+                                                .slice(0, 1)
+                                                .toUpperCase()}
+                                        </span>
 
-                                          <div className="scoreidentity">
-                                              <b>
-                                                  {player.name}
-                                                  {player.id === room.hostId
-                                                      ? " ✦"
-                                                      : ""}
-                                              </b>
+                                        <div className="scoreidentity">
+                                            <b>
+                                                {player.name}
+                                                {player.id === room.hostId
+                                                    ? " ✦"
+                                                    : ""}
+                                            </b>
 
-                                              <small>
-                                                  {!player.connected
-                                                      ? "DISCONNECTED"
-                                                      : player.guessed && room.phase === "playing"
-                                                          ? "GUESSED"
-                                                          : preparingNext && !player.ready
-                                                              ? "DOWNLOADING"
-                                                              : "CONNECTED"}
-                                              </small>
+                                            <small>
+                                                {!player.connected
+                                                    ? t("statusDisconnected")
+                                                    : player.guessed && room.phase === "playing"
+                                                        ? t("statusGuessed")
+                                                        : preparingNext && !player.ready
+                                                            ? t("statusDownloading")
+                                                            : t("statusConnected")}
+                                            </small>
 
-                                              {room.maxGuesses > 0 &&
-                                                  room.phase === "playing" && (
-                                                      <small>
-                                                          {Math.max(
-                                                              0,
-                                                              room.maxGuesses -
-                                                                  (player.guessesUsed ?? 0)
-                                                          )}{" "}
-                                                          guesses left
-                                                      </small>
-                                              )}
-                                          </div>
-                                          {isHost && player.id !== room.hostId && (
-                                              <button
-                                                  type="button"
-                                                  className="quiet"
-                                                  title="Remove player"
-                                                  onClick={() => kickPlayer(player.id, player.name)}
-                                              >
-                                                  ✕
-                                              </button>
-                                          )}
+                                            {room.maxGuesses > 0 &&
+                                                room.phase === "playing" && (
+                                                    <small>
+                                                        {(() => {
+                                                            const left = Math.max(
+                                                                0,
+                                                                room.maxGuesses -
+                                                                    (player.guessesUsed ?? 0)
+                                                            );
 
-                                          <strong>{player.score}</strong>
-                                      </div>
-                                  ))}
-                              </aside>
-                          </div>
+                                                            return left === 1
+                                                                ? t("guessLeftOne", { n: left })
+                                                                : t("guessLeftMany", { n: left });
+                                                        })()}
+                                                    </small>
+                                                )}
+                                        </div>
+
+                                        {isHost && player.id !== room.hostId && (
+                                            <button
+                                                type="button"
+                                                className="quiet"
+                                                title={t("removePlayer")}
+                                                onClick={() => kickPlayer(player.id, player.name)}
+                                            >
+                                                ✕
+                                            </button>
+                                        )}
+
+                                        <strong>{player.score}</strong>
+                                    </div>
+                                ))}
+                            </aside>
+                        </div>
                     )}
                 </section>
             )}
@@ -1756,10 +1837,10 @@ export default function App() {
                 <span>OP BLIND TEST</span>
 
                 <span>
-                    Made for anime nights with friends.
+                    {t("footerMade")}
                     {" · "}
                     <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-                        Source code
+                        {t("sourceCode")}
                     </a>
                 </span>
             </footer>
@@ -1768,6 +1849,7 @@ export default function App() {
 }
 
 function HintSettings(props: {
+    t: Translate;
     enabled: boolean;
     delay: number;
     interval: number;
@@ -1775,6 +1857,8 @@ function HintSettings(props: {
     onDelay: (value: number) => void;
     onInterval: (value: number) => void;
 }) {
+    const { t } = props;
+
     return (
         <>
             <div className="modegrid">
@@ -1784,11 +1868,9 @@ function HintSettings(props: {
                     aria-pressed={props.enabled}
                     onClick={() => props.onEnabled(!props.enabled)}
                 >
-                    <b>💡 Hints</b>
+                    <b>{t("hints")}</b>
                     <small>
-                        {props.enabled
-                            ? "The name appears as blanks, then reveals letters."
-                            : "No hints."}
+                        {props.enabled ? t("hintsOn") : t("hintsOff")}
                     </small>
                 </button>
             </div>
@@ -1796,25 +1878,25 @@ function HintSettings(props: {
             {props.enabled && (
                 <div className="row">
                     <div>
-                        <label>First hint after</label>
+                        <label>{t("hintDelay")}</label>
                         <select
                             value={props.delay}
                             onChange={e => props.onDelay(Number(e.target.value))}
                         >
                             {[3, 5, 10, 15, 20, 30].map(n => (
-                                <option key={n} value={n}>{n} seconds</option>
+                                <option key={n} value={n}>{t("seconds", { n })}</option>
                             ))}
                         </select>
                     </div>
 
                     <div>
-                        <label>New letter every</label>
+                        <label>{t("hintInterval")}</label>
                         <select
                             value={props.interval}
                             onChange={e => props.onInterval(Number(e.target.value))}
                         >
                             {[1, 2, 3, 5, 8, 10].map(n => (
-                                <option key={n} value={n}>{n} seconds</option>
+                                <option key={n} value={n}>{t("seconds", { n })}</option>
                             ))}
                         </select>
                     </div>

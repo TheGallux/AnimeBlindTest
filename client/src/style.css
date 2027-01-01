@@ -1015,3 +1015,43 @@ footer a:focus-visible {
 .invite .quiet {
     margin-top: 6px;
 }
+
+
+.header-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.lang {
+    display: flex;
+    border: 1px solid #ffffff20;
+    border-radius: 30px;
+    overflow: hidden;
+}
+
+.lang button {
+    background: transparent;
+    border: 0;
+    color: #aaa3b8;
+    font: 500 10px 'DM Mono', monospace;
+    letter-spacing: 1px;
+    padding: 8px 11px;
+    cursor: pointer;
+    transition: 0.15s;
+}
+
+.lang button:hover:not(.active) {
+    color: #fff;
+}
+
+.lang button.active {
+    background: #a78bfa;
+    color: #181322;
+}
+
+@media (max-width: 520px) {
+    .header-tools .pill {
+        display: none;
+    }
+}
